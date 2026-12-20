@@ -1,0 +1,433 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import type { BookingStatus } from "@/types/domain";
+import { requireAdmin } from "@/lib/auth/require-admin";
+import { createClient } from "@/lib/supabase/server";
+import { calculateRentalDays } from "@/lib/utils/format";
+import { rangesOverlapHalfOpen } from "@/lib/validation/booking";
+import {
+  sendBookingSmsNotifications,
+  type SmsEventType,
+} from "@/lib/sms/send";
+
+const uuidSchema = z.string().uuid("Invalid booking ID.");
+
+const ALLOWED_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
+  pending: ["confirmed", "rejected", "cancelled"],
+  confirmed: ["active", "completed", "cancelled"],
+  active: ["completed"],
+  completed: [],
+  rejected: [],
+  cancelled: [],
+};
+
+const statusSchema = z.enum([
+  "pending",
+  "confirmed",
+  "active",
+  "completed",
+  "rejected",
+  "cancelled",
+]);
+
+const editBookingSchema = z
+  .object({
+    carId: z.string().uuid("Select a valid vehicle."),
+    pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid pickup date."),
+    returnDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid return date."),
+    pickupLocation: z
+      .string()
+      .trim()
+      .max(140)
+      .optional()
+      .transform((v) => (v && v.length > 0 ? v : null)),
+    customerNotes: z
+      .string()
+      .trim()
+      .max(500)
+      .optional()
+      .transform((v) => (v && v.length > 0 ? v : null)),
+    adminNotes: z
+      .string()
+      .trim()
+      .max(1000)
+      .optional()
+      .transform((v) => (v && v.length > 0 ? v : null)),
+    discountAmount: z.coerce
+      .number()
+      .min(0, "Discount cannot be negative.")
+      .max(500000, "Discount exceeds limit."),
+  })
+  .refine((d) => d.returnDate > d.pickupDate, {
+    path: ["returnDate"],
+    message: "Return date must be after pickup date.",
+  });
+
+export interface BookingActionResult {
+  error?: string;
+  success?: string;
+}
+
+/**
+ * Transitions booking_status ONLY. payment_status is NEVER mutated here
+ * (cash payment tracking stays strictly separate via cash_payments ledger).
+ */
+export async function updateBookingStatus(
+  bookingId: string,
+  nextStatus: BookingStatus
+): Promise<BookingActionResult> {
+  const admin = await requireAdmin();
+
+  const idCheck = uuidSchema.safeParse(bookingId);
+  const statusCheck = statusSchema.safeParse(nextStatus);
+  if (!idCheck.success || !statusCheck.success) {
+    return { error: "Invalid booking status transition request." };
+  }
+
+  const supabase = await createClient();
+
+  const { data: current, error: fetchError } = await supabase
+    .from("bookings")
+    .select(
+      `
+      id,
+      booking_ref,
+      booking_status,
+      car_id,
+      pickup_date,
+      return_date,
+      total_amount,
+      cars ( name ),
+      customers ( full_name, phone )
+    `
+    )
+    .eq("id", idCheck.data)
+    .maybeSingle();
+
+  if (fetchError || !current) {
+    return { error: "Booking not found." };
+  }
+
+  const allowed = ALLOWED_TRANSITIONS[current.booking_status] ?? [];
+  if (!allowed.includes(statusCheck.data)) {
+    return {
+      error: `Cannot change status from "${current.booking_status}" to "${statusCheck.data}".`,
+    };
+  }
+
+  // Re-check vehicle maintenance/retired status before confirming or activating
+  if (statusCheck.data === "confirmed" || statusCheck.data === "active") {
+    const { data: car } = await supabase
+      .from("cars")
+      .select("status")
+      .eq("id", current.car_id)
+      .maybeSingle();
+
+    if (!car || car.status !== "available") {
+      return {
+        error:
+          "This vehicle is currently under maintenance or retired and cannot be confirmed or activated.",
+      };
+    }
+
+    // Explicit server-side overlap check in addition to DB btree_gist constraint
+    const { data: overlaps } = await supabase
+      .from("bookings")
+      .select("pickup_date, return_date, booking_ref")
+      .eq("car_id", current.car_id)
+      .neq("id", current.id)
+      .in("booking_status", ["confirmed", "active"])
+      .gt("return_date", current.pickup_date)
+      .lt("pickup_date", current.return_date);
+
+    const conflict = (overlaps ?? []).find((b) =>
+      rangesOverlapHalfOpen(
+        current.pickup_date,
+        current.return_date,
+        b.pickup_date,
+        b.return_date
+      )
+    );
+    if (conflict) {
+      return {
+        error: `Date conflict with booking ${conflict.booking_ref} (${conflict.pickup_date} → ${conflict.return_date}).`,
+      };
+    }
+  }
+
+  const updatePayload: {
+    booking_status: BookingStatus;
+    confirmed_by?: string;
+    confirmed_at?: string;
+  } = {
+    booking_status: statusCheck.data,
+  };
+
+  if (statusCheck.data === "confirmed") {
+    updatePayload.confirmed_by = admin.id;
+    updatePayload.confirmed_at = new Date().toISOString();
+  }
+
+  const { error: updateError } = await supabase
+    .from("bookings")
+    .update(updatePayload)
+    .eq("id", idCheck.data);
+
+  if (updateError) {
+    if (updateError.code === "23P01") {
+      return {
+        error:
+          "Date conflict: this vehicle already has another confirmed or active booking overlapping these dates.",
+      };
+    }
+    return { error: updateError.message };
+  }
+
+  // Trigger SMS notifications for confirm/cancel/complete (never breaks booking update)
+  let smsEvent: SmsEventType | null = null;
+  if (statusCheck.data === "confirmed") smsEvent = "booking_confirmed";
+  else if (statusCheck.data === "cancelled") smsEvent = "booking_cancelled";
+  else if (statusCheck.data === "completed") smsEvent = "booking_completed";
+
+  if (smsEvent) {
+    const car = current.cars as { name: string } | null;
+    const customer = current.customers as {
+      full_name: string;
+      phone: string;
+    } | null;
+    if (customer?.phone) {
+      await sendBookingSmsNotifications(smsEvent, {
+        bookingId: current.id,
+        bookingRef: current.booking_ref,
+        customerName: customer.full_name,
+        customerPhone: customer.phone,
+        carName: car?.name ?? "Rental Car",
+        pickupDate: current.pickup_date,
+        returnDate: current.return_date,
+        totalAmount: Number(current.total_amount),
+      });
+    }
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/calendar");
+  revalidatePath("/admin/bookings");
+  revalidatePath(`/admin/bookings/${idCheck.data}`);
+  revalidatePath("/cars");
+  return {
+    success: `Booking status updated to ${statusCheck.data}.`,
+  };
+}
+
+/**
+ * Full admin booking edit with server-side maintenance & double-booking checks.
+ * Recalculates days & total_amount authoritatively; DB trigger 0003 resyncs payment_status.
+ */
+export async function editBookingDetails(
+  bookingId: string,
+  _prevState: BookingActionResult,
+  formData: FormData
+): Promise<BookingActionResult> {
+  await requireAdmin();
+
+  const idCheck = uuidSchema.safeParse(bookingId);
+  if (!idCheck.success) return { error: "Invalid booking ID." };
+
+  const parsed = editBookingSchema.safeParse({
+    carId: formData.get("carId"),
+    pickupDate: formData.get("pickupDate"),
+    returnDate: formData.get("returnDate"),
+    pickupLocation: formData.get("pickupLocation") ?? "",
+    customerNotes: formData.get("customerNotes") ?? "",
+    adminNotes: formData.get("adminNotes") ?? "",
+    discountAmount: formData.get("discountAmount") ?? 0,
+  });
+
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ?? "Please check the booking fields.",
+    };
+  }
+
+  const input = parsed.data;
+  const supabase = await createClient();
+
+  const { data: current, error: fetchError } = await supabase
+    .from("bookings")
+    .select(
+      "id, car_id, pickup_date, return_date, daily_rate_snapshot, booking_status"
+    )
+    .eq("id", idCheck.data)
+    .maybeSingle();
+
+  if (fetchError || !current) {
+    return { error: "Booking not found." };
+  }
+
+  const carChanged = input.carId !== current.car_id;
+  const datesChanged =
+    input.pickupDate !== current.pickup_date ||
+    input.returnDate !== current.return_date;
+  const isActiveSlot =
+    current.booking_status === "confirmed" ||
+    current.booking_status === "active";
+
+  // Verify selected vehicle exists; disallow moving active/pending/confirmed onto maintenance cars
+  const { data: targetCar, error: carError } = await supabase
+    .from("cars")
+    .select("id, daily_rate, status")
+    .eq("id", input.carId)
+    .maybeSingle();
+
+  if (carError || !targetCar) {
+    return { error: "Selected vehicle not found." };
+  }
+
+  if (
+    (carChanged || datesChanged) &&
+    (current.booking_status === "pending" || isActiveSlot) &&
+    targetCar.status !== "available"
+  ) {
+    return {
+      error:
+        "Selected vehicle is under maintenance or retired and cannot be assigned these dates.",
+    };
+  }
+
+  // Re-check overlap when changing car or dates for confirmed/active bookings
+  if (isActiveSlot && (carChanged || datesChanged)) {
+    const { data: overlaps } = await supabase
+      .from("bookings")
+      .select("pickup_date, return_date, booking_ref")
+      .eq("car_id", input.carId)
+      .neq("id", current.id)
+      .in("booking_status", ["confirmed", "active"])
+      .gt("return_date", input.pickupDate)
+      .lt("pickup_date", input.returnDate);
+
+    const conflict = (overlaps ?? []).find((b) =>
+      rangesOverlapHalfOpen(
+        input.pickupDate,
+        input.returnDate,
+        b.pickup_date,
+        b.return_date
+      )
+    );
+    if (conflict) {
+      return {
+        error: `Date conflict with booking ${conflict.booking_ref} (${conflict.pickup_date} → ${conflict.return_date}).`,
+      };
+    }
+  }
+
+  const totalDays = calculateRentalDays(input.pickupDate, input.returnDate);
+  if (totalDays <= 0) {
+    return { error: "Return date must be after pickup date." };
+  }
+
+  // Keep locked rate snapshot when staying on the same car; adopt new car's rate if switched
+  const dailyRateSnapshot = carChanged
+    ? Number(targetCar.daily_rate)
+    : Number(current.daily_rate_snapshot);
+  const baseAmount = Number((dailyRateSnapshot * totalDays).toFixed(2));
+  const discountAmount = Number(input.discountAmount.toFixed(2));
+
+  if (discountAmount > baseAmount) {
+    return {
+      error: `Discount cannot exceed base rental amount (₹${baseAmount.toLocaleString("en-IN")}).`,
+    };
+  }
+
+  const totalAmount = Number((baseAmount - discountAmount).toFixed(2));
+
+  const { error: updateError } = await supabase
+    .from("bookings")
+    .update({
+      car_id: input.carId,
+      pickup_date: input.pickupDate,
+      return_date: input.returnDate,
+      total_days: totalDays,
+      daily_rate_snapshot: dailyRateSnapshot,
+      base_amount: baseAmount,
+      discount_amount: discountAmount,
+      total_amount: totalAmount,
+      pickup_location: input.pickupLocation,
+      customer_notes: input.customerNotes,
+      admin_notes: input.adminNotes,
+    })
+    .eq("id", idCheck.data);
+
+  if (updateError) {
+    if (updateError.code === "23P01") {
+      return {
+        error:
+          "Date conflict: this vehicle already has another confirmed or active booking overlapping these dates.",
+      };
+    }
+    return { error: updateError.message };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/calendar");
+  revalidatePath("/admin/bookings");
+  revalidatePath(`/admin/bookings/${idCheck.data}`);
+  revalidatePath("/cars");
+  return { success: "Booking updated and availability verified." };
+}
+
+export async function updateBookingDiscountAndNotes(
+  bookingId: string,
+  _prevState: BookingActionResult,
+  formData: FormData
+): Promise<BookingActionResult> {
+  await requireAdmin();
+
+  const idCheck = uuidSchema.safeParse(bookingId);
+  if (!idCheck.success) return { error: "Invalid booking ID." };
+
+  const discountRaw = Number(formData.get("discountAmount") ?? 0);
+  const adminNotes = String(formData.get("adminNotes") ?? "").trim().slice(0, 1000);
+
+  if (Number.isNaN(discountRaw) || discountRaw < 0) {
+    return { error: "Discount amount must be zero or greater." };
+  }
+
+  const supabase = await createClient();
+
+  const { data: booking, error: fetchError } = await supabase
+    .from("bookings")
+    .select("base_amount")
+    .eq("id", idCheck.data)
+    .maybeSingle();
+
+  if (fetchError || !booking) {
+    return { error: "Booking not found." };
+  }
+
+  const baseAmount = Number(booking.base_amount);
+  if (discountRaw > baseAmount) {
+    return { error: "Discount cannot exceed the base rental amount." };
+  }
+
+  const totalAmount = Number((baseAmount - discountRaw).toFixed(2));
+
+  const { error: updateError } = await supabase
+    .from("bookings")
+    .update({
+      discount_amount: Number(discountRaw.toFixed(2)),
+      total_amount: totalAmount,
+      admin_notes: adminNotes || null,
+    })
+    .eq("id", idCheck.data);
+
+  if (updateError) {
+    return { error: updateError.message };
+  }
+
+  revalidatePath(`/admin/bookings/${idCheck.data}`);
+  revalidatePath("/admin/bookings");
+  return { success: "Booking notes and total updated." };
+}

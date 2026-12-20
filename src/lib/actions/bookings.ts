@@ -1,0 +1,313 @@
+"use server";
+
+import { randomBytes, randomUUID } from "node:crypto";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import type { Database } from "@/types/database.types";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { calculateRentalDays } from "@/lib/utils/format";
+import { sendBookingSmsNotifications } from "@/lib/sms/send";
+import {
+  ALLOWED_LICENSE_MIME_TYPES,
+  MAX_LICENSE_FILE_BYTES,
+  getExtensionForLicenseMime,
+  guestBookingSchema,
+  normalizePhone,
+  rangesOverlapHalfOpen,
+} from "@/lib/validation/booking";
+
+export interface GuestBookingActionState {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+function generateBookingRef(): string {
+  const year = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+  }).format(new Date());
+  const code = randomBytes(3).toString("hex").toUpperCase();
+  return `OGP-${year}-${code}`;
+}
+
+function mapFieldErrors(issues: z.ZodIssue[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const issue of issues) {
+    const key = String(issue.path[0] ?? "form");
+    if (!map[key]) {
+      map[key] = issue.message;
+    }
+  }
+  return map;
+}
+
+export async function submitGuestBookingRequest(
+  _prevState: GuestBookingActionState,
+  formData: FormData
+): Promise<GuestBookingActionState> {
+  if (!isSupabaseConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return {
+      error:
+        "Online booking is not configured yet. Please complete Supabase setup (see supabase/SETUP.md).",
+    };
+  }
+
+  // Validate form fields with Zod
+  const parsed = guestBookingSchema.safeParse({
+    carId: formData.get("carId"),
+    pickupDate: formData.get("pickupDate"),
+    returnDate: formData.get("returnDate"),
+    fullName: formData.get("fullName"),
+    phone: formData.get("phone"),
+    email: formData.get("email") ?? "",
+    licenseNumber: formData.get("licenseNumber") ?? "",
+    pickupLocation: formData.get("pickupLocation") ?? "",
+    customerNotes: formData.get("customerNotes") ?? "",
+    website: formData.get("website") ?? "",
+  });
+
+  if (!parsed.success) {
+    // Reject honeypot spam silently without revealing internals
+    if (parsed.error.issues.some((i) => i.path[0] === "website")) {
+      return { error: "Could not submit booking request." };
+    }
+    return {
+      error: "Please check the highlighted fields and try again.",
+      fieldErrors: mapFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const input = parsed.data;
+
+  // Validate optional driving license upload BEFORE touching the database
+  const licenseEntry = formData.get("licenseFile");
+  let licenseFile: File | null = null;
+  let licenseExt: string | null = null;
+
+  if (licenseEntry instanceof File && licenseEntry.size > 0) {
+    if (
+      !ALLOWED_LICENSE_MIME_TYPES.includes(
+        licenseEntry.type as (typeof ALLOWED_LICENSE_MIME_TYPES)[number]
+      )
+    ) {
+      return {
+        error: "Driving license must be a JPEG, PNG, WebP image, or PDF file.",
+        fieldErrors: {
+          licenseFile: "Allowed formats: JPG, PNG, WebP, or PDF.",
+        },
+      };
+    }
+
+    if (licenseEntry.size > MAX_LICENSE_FILE_BYTES) {
+      return {
+        error: "Driving license file must be 5 MB or smaller.",
+        fieldErrors: {
+          licenseFile: "File size must be 5 MB or smaller.",
+        },
+      };
+    }
+
+    licenseExt = getExtensionForLicenseMime(licenseEntry.type);
+    if (!licenseExt) {
+      return { error: "Unsupported driving license file format." };
+    }
+    licenseFile = licenseEntry;
+  }
+
+  const supabase = createServiceRoleClient();
+
+  // 1. Verify car exists, is published, and is currently available
+  const { data: car, error: carError } = await supabase
+    .from("cars")
+    .select("id, name, daily_rate, status, is_published")
+    .eq("id", input.carId)
+    .maybeSingle();
+
+  if (carError || !car || !car.is_published || car.status !== "available") {
+    return {
+      error:
+        "This vehicle is currently unavailable for online booking requests.",
+    };
+  }
+
+  // 2. Check for overlapping confirmed/active bookings (half-open '[)')
+  const { data: existingBookings, error: overlapCheckError } = await supabase
+    .from("bookings")
+    .select("pickup_date, return_date")
+    .eq("car_id", car.id)
+    .in("booking_status", ["confirmed", "active"])
+    .gt("return_date", input.pickupDate)
+    .lt("pickup_date", input.returnDate);
+
+  if (overlapCheckError) {
+    return {
+      error: "Could not verify availability right now. Please try again.",
+    };
+  }
+
+  const hasConflict = (existingBookings ?? []).some((b) =>
+    rangesOverlapHalfOpen(
+      input.pickupDate,
+      input.returnDate,
+      b.pickup_date,
+      b.return_date
+    )
+  );
+
+  if (hasConflict) {
+    return {
+      error:
+        "These dates overlap with an existing confirmed booking. Please choose different dates.",
+      fieldErrors: {
+        pickupDate: "Selected dates are already booked.",
+      },
+    };
+  }
+
+  // 3. Server-side authoritative pricing calculation (ignores any client totals)
+  const totalDays = calculateRentalDays(input.pickupDate, input.returnDate);
+  if (totalDays <= 0) {
+    return { error: "Return date must be after pickup date." };
+  }
+
+  const dailyRateSnapshot = Number(car.daily_rate);
+  const baseAmount = Number((dailyRateSnapshot * totalDays).toFixed(2));
+  const discountAmount = 0;
+  const totalAmount = baseAmount;
+
+  // 4. Find existing customer by normalized phone or create new guest record.
+  //    Never overwrite existing non-empty PII from an unauthenticated form.
+  const normalizedPhone = normalizePhone(input.phone);
+
+  const { data: existingCustomer } = await supabase
+    .from("customers")
+    .select("id, email, license_number, license_doc_path")
+    .eq("phone", normalizedPhone)
+    .maybeSingle();
+
+  let customerId: string;
+  let uploadedLicensePath: string | null = null;
+
+  if (existingCustomer) {
+    customerId = existingCustomer.id;
+  } else {
+    const { data: newCustomer, error: customerError } = await supabase
+      .from("customers")
+      .insert({
+        full_name: input.fullName,
+        phone: normalizedPhone,
+        email: input.email ?? null,
+        license_number: input.licenseNumber ?? null,
+      })
+      .select("id")
+      .single();
+
+    if (customerError || !newCustomer) {
+      return {
+        error: "Could not save your booking details. Please try again.",
+      };
+    }
+    customerId = newCustomer.id;
+  }
+
+  // 5. Upload optional driving license to PRIVATE 'customer-documents' bucket
+  if (licenseFile && licenseExt) {
+    const shouldAttachDoc =
+      !existingCustomer || !existingCustomer.license_doc_path;
+
+    if (shouldAttachDoc) {
+      const storagePath = `${customerId}/${randomUUID()}.${licenseExt}`;
+      const buffer = Buffer.from(await licenseFile.arrayBuffer());
+
+      const { error: uploadError } = await supabase.storage
+        .from("customer-documents")
+        .upload(storagePath, buffer, {
+          contentType: licenseFile.type,
+          upsert: false,
+        });
+
+      if (uploadError) {
+        return {
+          error: "Could not upload driving license file. Please try again.",
+        };
+      }
+
+      uploadedLicensePath = storagePath;
+
+      await supabase
+        .from("customers")
+        .update({
+          license_doc_path: storagePath,
+          ...(existingCustomer &&
+          !existingCustomer.license_number &&
+          input.licenseNumber
+            ? { license_number: input.licenseNumber }
+            : {}),
+          ...(existingCustomer && !existingCustomer.email && input.email
+            ? { email: input.email }
+            : {}),
+        })
+        .eq("id", customerId);
+    }
+  } else if (existingCustomer) {
+    // Fill blank optional fields only
+    const patch: Database["public"]["Tables"]["customers"]["Update"] = {};
+    if (!existingCustomer.email && input.email) patch.email = input.email;
+    if (!existingCustomer.license_number && input.licenseNumber) {
+      patch.license_number = input.licenseNumber;
+    }
+    if (Object.keys(patch).length > 0) {
+      await supabase.from("customers").update(patch).eq("id", customerId);
+    }
+  }
+
+  // 6. Insert pending booking request (cash payment status stays 'unpaid')
+  const bookingRef = generateBookingRef();
+  const { data: insertedBooking, error: bookingError } = await supabase
+    .from("bookings")
+    .insert({
+      booking_ref: bookingRef,
+      car_id: car.id,
+      customer_id: customerId,
+      pickup_date: input.pickupDate,
+      return_date: input.returnDate,
+      total_days: totalDays,
+      daily_rate_snapshot: dailyRateSnapshot,
+      base_amount: baseAmount,
+      discount_amount: discountAmount,
+      total_amount: totalAmount,
+      booking_status: "pending",
+      payment_status: "unpaid",
+      pickup_location: input.pickupLocation ?? null,
+      customer_notes: input.customerNotes ?? null,
+    })
+    .select("id")
+    .single();
+
+  if (bookingError || !insertedBooking) {
+    // Clean up newly uploaded license file if booking insert fails
+    if (uploadedLicensePath) {
+      await supabase.storage
+        .from("customer-documents")
+        .remove([uploadedLicensePath]);
+    }
+    return {
+      error: "Could not submit your booking request. Please try again.",
+    };
+  }
+
+  // 7. Trigger SMS notifications (non-fatal — failures logged in notification_logs)
+  await sendBookingSmsNotifications("booking_created", {
+    bookingId: insertedBooking.id,
+    bookingRef,
+    customerName: input.fullName,
+    customerPhone: normalizedPhone,
+    carName: car.name,
+    pickupDate: input.pickupDate,
+    returnDate: input.returnDate,
+    totalAmount,
+  });
+
+  redirect(`/booking/success/${bookingRef}`);
+}

@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-surface-muted text-ink font-sans;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes splash-emblem-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes splash-wordmark-in {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.36em;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    letter-spacing: 0.22em;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splash-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes splash-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+.animate-splash-emblem {
+  animation: splash-emblem-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-splash-wordmark {
+  opacity: 0;
+  animation: splash-wordmark-in 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards;
+}
+
+.animate-splash-subtitle {
+  opacity: 0;
+  animation: splash-emblem-in 0.65s ease-out 0.6s forwards;
+}
+
+.animate-splash-progress {
+  transform-origin: left center;
+  animation: splash-progress 2.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.animate-splash-sheen {
+  animation: splash-sheen 1.6s ease-in-out 0.7s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-splash-emblem,
+  .animate-splash-wordmark,
+  .animate-splash-subtitle,
+  .animate-splash-progress,
+  .animate-splash-sheen {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
