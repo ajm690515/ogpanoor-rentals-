@@ -6,6 +6,10 @@ import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
 
 export const metadata: Metadata = {
   title: "Admin Login",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 type SearchParams = Promise<{ next?: string; error?: string }>;
@@ -17,6 +21,10 @@ export default async function AdminLoginPage({
 }) {
   const params = await searchParams;
   const configured = isSupabaseConfigured();
+  const isAdminOnly = process.env.PORTAL_MODE === "admin";
+  const customerUrl = isAdminOnly
+    ? (process.env.NEXT_PUBLIC_CUSTOMER_URL || null)
+    : "/";
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 px-4 py-12 text-slate-100">
@@ -49,14 +57,18 @@ export default async function AdminLoginPage({
           />
 
           <div className="mt-6 flex items-center justify-between border-t border-slate-800 pt-5 text-xs">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-slate-400 transition hover:text-white"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to storefront
-            </Link>
-            <span className="text-slate-500">Phase 2 · Auth Enabled</span>
+            {customerUrl ? (
+              <Link
+                href={customerUrl}
+                className="inline-flex items-center gap-1.5 text-slate-400 transition hover:text-white"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Customer Website
+              </Link>
+            ) : (
+              <span className="text-slate-500">Dedicated Admin Portal</span>
+            )}
+            <span className="text-slate-500">Private Staff Access</span>
           </div>
         </div>
       </div>

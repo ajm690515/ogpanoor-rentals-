@@ -96,12 +96,7 @@ export async function Footer() {
           <p>
             © {new Date().getFullYear()} OGPANOOR RENTALS. All rights reserved.
           </p>
-          <Link
-            href="/admin/login"
-            className="text-neutral-500 transition hover:text-neutral-300"
-          >
-            Staff Login
-          </Link>
+          <p className="text-neutral-600">Panoor, Kerala · Cash Payments Only</p>
         </div>
       </div>
     </footer>
