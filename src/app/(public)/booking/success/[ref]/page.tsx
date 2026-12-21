@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Banknote, CheckCircle2, Clock, PhoneCall } from "lucide-react";
+import { Banknote, Clock, PhoneCall } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Booking Request Received",
@@ -20,7 +20,29 @@ export default async function BookingSuccessPage({
     <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
       <div className="rounded-2xl border border-[#262932] bg-[#15171D] p-8 text-center sm:p-10">
         <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[#D4FF24]/30 bg-[#D4FF24]/10 text-[#D4FF24]">
-          <CheckCircle2 className="h-8 w-8" />
+          <svg
+            viewBox="0 0 52 52"
+            className="h-10 w-10"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle
+              cx="26"
+              cy="26"
+              r="24"
+              stroke="#D4FF24"
+              strokeWidth="2.5"
+              className="checkmark-circle"
+            />
+            <path
+              d="M15 27l7 7 15-15"
+              stroke="#D4FF24"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="checkmark-check"
+            />
+          </svg>
         </span>
 
         <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Banknote, CalendarCheck2, ShieldCheck } from "lucide-react";
 import { getRealtimeHomepageFleet } from "@/lib/queries/cars";
 import { BrandSplashIntro } from "@/components/storefront/BrandSplashIntro";
+import { AutomotiveHeroStage } from "@/components/storefront/AutomotiveHeroStage";
 import { MobileCarShowcase } from "@/components/storefront/MobileCarShowcase";
 import { SeatingCategorySection } from "@/components/storefront/SeatingCategorySection";
 import { AvailabilityCarSections } from "@/components/storefront/AvailabilityCarSections";
@@ -22,17 +23,26 @@ export default async function HomePage() {
       {/* Animated OGPANOOR RENTALS Logo Intro (under 5s + Skip) */}
       <BrandSplashIntro />
 
-      {/* 1. Cinematic Vertical Scrolling Real Fleet Showcase */}
-      <section className="mx-auto max-w-5xl px-4 pb-8 pt-6 sm:px-6 sm:pt-10">
+      {/* 1. Cinematic Automotive Hero Stage (Perspective Road Grid + Spinning Wheels) */}
+      <AutomotiveHeroStage availableCount={availableNow.length} />
+
+      {/* Animated Dashed Road Divider */}
+      <div className="road-dash h-[3px] w-full" aria-hidden="true" />
+
+      {/* 2. Real Fleet Vertical Scrolling Showcase */}
+      <section
+        id="fleet-showcase"
+        className="mx-auto max-w-5xl px-4 pb-8 pt-10 sm:px-6 sm:pt-12"
+      >
         <div className="mb-6 flex items-end justify-between gap-4 border-b border-[#262932] pb-5">
           <div>
             <p className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.26em] text-[#D4FF24]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#D4FF24]" />
-              Live Available Fleet
+              Live Fleet Showcase
             </p>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
               OGPANOOR RENTALS
-            </h1>
+            </h2>
           </div>
 
           <Link
@@ -47,12 +57,12 @@ export default async function HomePage() {
         <MobileCarShowcase cars={showcaseCars} />
       </section>
 
-      {/* 2. Prominent 5 Seater & 7 Seater Categories */}
+      {/* 3. Prominent 5 Seater & 7 Seater Categories */}
       <div className="border-t border-[#262932]">
         <SeatingCategorySection cars={allAvailableCars} />
       </div>
 
-      {/* 3. Real-Time Availability Sections from Supabase */}
+      {/* 4. Real-Time Availability Sections from Supabase */}
       <div className="border-t border-[#262932]">
         <AvailabilityCarSections
           availableNow={availableNow}
@@ -80,7 +90,7 @@ export default async function HomePage() {
                 Instant Guest Request
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-[#A6A8B0]">
-                No signup or login. Reserve with your name, phone, and dates.
+                No signup or login. Choose With Driver or Self Drive and book.
               </p>
             </div>
             <div className="rounded-xl border border-[#262932] bg-[#15171D] p-5">

@@ -28,6 +28,7 @@
   }
 }
 
+/* ---------- Splash Intro Animations ---------- */
 @keyframes splash-emblem-in {
   0% {
     opacity: 0;
@@ -86,11 +87,160 @@
 
 .animate-splash-progress {
   transform-origin: left center;
-  animation: splash-progress 2.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: splash-progress 2.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .animate-splash-sheen {
   animation: splash-sheen 1.6s ease-in-out 0.7s infinite;
+}
+
+/* ---------- Automotive Motion Effects (Racing Orange #FF5A1F) ---------- */
+.road-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 90, 31, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 90, 31, 0.14) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(500px) rotateX(62deg);
+  transform-origin: center top;
+  animation: gridMove 2.2s linear infinite;
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.9) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.9) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+@keyframes gridMove {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 56px;
+  }
+}
+
+.speed-line {
+  position: absolute;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ff5a1f, transparent);
+  opacity: 0;
+  border-radius: 9999px;
+  animation: speedStreak 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+}
+
+@keyframes speedStreak {
+  0% {
+    transform: translateX(110vw) scaleX(0.5);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  80% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateX(-40vw) scaleX(1.5);
+    opacity: 0;
+  }
+}
+
+.wheel-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spinWheel 1.4s linear infinite;
+}
+
+@keyframes spinWheel {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.headlight-glow {
+  animation: pulseBeam 2.4s ease-in-out infinite;
+}
+
+@keyframes pulseBeam {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.hero-stagger {
+  opacity: 0;
+  transform: translateY(22px);
+  animation: fadeUpSmooth 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.delay-100 {
+  animation-delay: 0.1s;
+}
+.delay-200 {
+  animation-delay: 0.22s;
+}
+.delay-300 {
+  animation-delay: 0.34s;
+}
+
+@keyframes fadeUpSmooth {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.road-dash {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(255, 90, 31, 0.6) 0px,
+    rgba(255, 90, 31, 0.6) 14px,
+    transparent 14px,
+    transparent 28px
+  );
+  background-size: 28px 3px;
+  animation: dashFlow 0.95s linear infinite;
+}
+
+@keyframes dashFlow {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 28px 0;
+  }
+}
+
+.checkmark-circle {
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  animation: strokeAnim 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+}
+
+.checkmark-check {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: strokeAnim 0.35s cubic-bezier(0.65, 0, 0.45, 1) 0.52s forwards;
+}
+
+@keyframes strokeAnim {
+  100% {
+    stroke-dashoffset: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -98,9 +248,18 @@
   .animate-splash-wordmark,
   .animate-splash-subtitle,
   .animate-splash-progress,
-  .animate-splash-sheen {
+  .animate-splash-sheen,
+  .road-grid-bg,
+  .speed-line,
+  .wheel-spin,
+  .headlight-glow,
+  .hero-stagger,
+  .road-dash,
+  .checkmark-circle,
+  .checkmark-check {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+    stroke-dashoffset: 0 !important;
   }
 }
