@@ -6,11 +6,13 @@ export type CarStatus = "available" | "maintenance" | "retired";
 /** Booking lifecycle — intentionally separate from PaymentStatus */
 export type BookingStatus =
   | "pending"
+  | "awaiting_payment"
   | "confirmed"
   | "active"
   | "completed"
   | "rejected"
-  | "cancelled";
+  | "cancelled"
+  | "expired";
 
 /** Payment lifecycle — derived from cash_payments ledger starting in Phase 6 */
 export type PaymentStatus = "unpaid" | "partially_paid" | "paid" | "refunded";
@@ -21,6 +23,17 @@ export type AdvanceVerificationStatus =
   | "pending_verification"
   | "verified"
   | "rejected";
+export type AdvancePaymentStatus =
+  | "awaiting_payment"
+  | "pending_verification"
+  | "advance_paid"
+  | "payment_failed"
+  | "refunded";
+export type PaymentGatewayMode =
+  | "disabled"
+  | "manual_qr"
+  | "razorpay_dynamic_qr";
+export type AdvanceAppliesTo = "both" | "with_driver_only" | "self_drive_only";
 
 export interface CarImageItem {
   id: string;

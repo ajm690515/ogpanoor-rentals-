@@ -256,10 +256,155 @@
   .hero-stagger,
   .road-dash,
   .checkmark-circle,
-  .checkmark-check {
+  .checkmark-check,
+  .wheels-spinning .wheel-spin-group,
+  .rev-vibrate,
+  .camera-shake {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
     stroke-dashoffset: 0 !important;
+  }
+}
+
+/* ---------- Digital Key Pass & "LET'S GO" Launch Overlay ---------- */
+.og-horizon-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 90, 31, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(212, 255, 36, 0.1) 1px, transparent 1px);
+  background-size: 54px 54px;
+  transform: perspective(460px) rotateX(68deg);
+  transform-origin: center top;
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.85) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.85) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.og-lets-go-text {
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+  background: linear-gradient(95deg, #d4ff24 0%, #fff59d 38%, #ff5a1f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 26px rgba(212, 255, 36, 0.42))
+    drop-shadow(0 0 14px rgba(255, 90, 31, 0.42));
+  transform: skewX(-10deg);
+  user-select: none;
+}
+
+.wheel-spin-group {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.wheels-spinning .wheel-spin-group {
+  animation: wheelSpinFast 0.14s linear infinite;
+}
+
+@keyframes wheelSpinFast {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rev-vibrate {
+  animation: revShake 0.07s linear infinite;
+}
+
+@keyframes revShake {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.camera-shake {
+  animation: camShake 0.24s ease-in-out;
+}
+
+@keyframes camShake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-4px, 3px);
+  }
+  50% {
+    transform: translate(4px, -3px);
+  }
+  75% {
+    transform: translate(-3px, -2px);
+  }
+}
+
+.og-ticket-notch-left,
+.og-ticket-notch-right {
+  position: absolute;
+  top: 56%;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: #08090c;
+  z-index: 20;
+}
+
+.og-ticket-notch-left {
+  left: -13px;
+  border-right: 1px solid rgba(255, 90, 31, 0.45);
+}
+
+.og-ticket-notch-right {
+  right: -13px;
+  border-left: 1px solid rgba(212, 255, 36, 0.45);
+}
+
+/* ---------- 3-Second Crisp White Handover & Spinning Tyre Intro ---------- */
+.og-luminous-white {
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.35))
+    drop-shadow(0 0 24px rgba(255, 255, 255, 0.14));
+}
+
+.og-starburst-glow {
+  filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.95))
+    drop-shadow(0 0 32px rgba(255, 255, 255, 0.65));
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #digital-key-pass,
+  #digital-key-pass * {
+    visibility: visible !important;
+  }
+  #digital-key-pass {
+    position: fixed !important;
+    inset: 24px 24px auto 24px !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: 2px solid #111827 !important;
+    box-shadow: none !important;
+  }
+  .og-no-print {
+    display: none !important;
+  }
+  #digital-key-pass .og-print-ink {
+    color: #111827 !important;
   }
 }

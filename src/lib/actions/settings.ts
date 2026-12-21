@@ -33,6 +33,22 @@ const settingsSchema = z
     pendingBlocksDates: z.boolean(),
     defaultIncludedKmPerDay: optionalPositiveNumber,
     defaultExtraKmCharge: optionalPositiveNumber,
+    advanceEnabled: z.boolean(),
+    advancePercentage: z.coerce
+      .number()
+      .min(0, "Advance percentage must be 0 or greater.")
+      .max(100, "Advance percentage cannot exceed 100%."),
+    advanceAppliesTo: z
+      .enum(["both", "with_driver_only", "self_drive_only"])
+      .default("both"),
+    bookingHoldMinutes: z.coerce
+      .number()
+      .int()
+      .min(5, "Hold duration must be at least 5 minutes.")
+      .max(120, "Hold duration cannot exceed 120 minutes."),
+    paymentGatewayMode: z
+      .enum(["disabled", "manual_qr", "razorpay_dynamic_qr"])
+      .default("manual_qr"),
     withDriverAdvanceType: z.enum(["fixed", "percentage"]).default("percentage"),
     withDriverAdvanceValue: optionalPositiveNumber,
     withDriverUpiInstructions: z.string().trim().max(1000).default(""),
@@ -72,6 +88,11 @@ export async function updateSiteSettings(
     pendingBlocksDates: formData.get("pendingBlocksDates") === "on",
     defaultIncludedKmPerDay: formData.get("defaultIncludedKmPerDay") ?? "",
     defaultExtraKmCharge: formData.get("defaultExtraKmCharge") ?? "",
+    advanceEnabled: formData.get("advanceEnabled") === "on",
+    advancePercentage: formData.get("advancePercentage") ?? 10,
+    advanceAppliesTo: formData.get("advanceAppliesTo") ?? "both",
+    bookingHoldMinutes: formData.get("bookingHoldMinutes") ?? 15,
+    paymentGatewayMode: formData.get("paymentGatewayMode") ?? "manual_qr",
     withDriverAdvanceType:
       formData.get("withDriverAdvanceType") === "fixed"
         ? "fixed"
@@ -145,6 +166,11 @@ export async function updateSiteSettings(
     pending_blocks_dates: v.pendingBlocksDates,
     default_included_km_per_day: v.defaultIncludedKmPerDay,
     default_extra_km_charge: v.defaultExtraKmCharge,
+    advance_enabled: v.advanceEnabled,
+    advance_percentage: v.advancePercentage,
+    advance_applies_to: v.advanceAppliesTo,
+    booking_hold_minutes: v.bookingHoldMinutes,
+    payment_gateway_mode: v.paymentGatewayMode,
     with_driver_advance_type: v.withDriverAdvanceType,
     with_driver_advance_value: v.withDriverAdvanceValue,
     with_driver_upi_qr_path: nextQrPath,

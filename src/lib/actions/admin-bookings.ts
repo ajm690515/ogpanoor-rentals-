@@ -12,25 +12,30 @@ import {
   sendBookingSmsNotifications,
   type SmsEventType,
 } from "@/lib/sms/send";
+import { sendBookingWhatsAppNotifications } from "@/lib/whatsapp/send";
 
 const uuidSchema = z.string().uuid("Invalid booking ID.");
 
 const ALLOWED_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   pending: ["confirmed", "rejected", "cancelled"],
+  awaiting_payment: ["confirmed", "cancelled"],
   confirmed: ["active", "completed", "cancelled"],
   active: ["completed"],
   completed: [],
   rejected: [],
   cancelled: [],
+  expired: [],
 };
 
 const statusSchema = z.enum([
   "pending",
+  "awaiting_payment",
   "confirmed",
   "active",
   "completed",
   "rejected",
   "cancelled",
+  "expired",
 ]);
 
 const editBookingSchema = z
@@ -99,8 +104,13 @@ export async function updateBookingStatus(
       car_id,
       pickup_date,
       return_date,
+      rental_type,
+      pricing_model,
+      estimated_km,
+      daily_rate_snapshot,
+      per_km_rate_snapshot,
       total_amount,
-      cars ( name ),
+      cars ( name, seats ),
       customers ( full_name, phone )
     `
     )
@@ -186,29 +196,68 @@ export async function updateBookingStatus(
     return { error: updateError.message };
   }
 
-  // Trigger SMS notifications for confirm/cancel/complete (never breaks booking update)
+  // Trigger SMS & WhatsApp notifications for confirm/cancel/complete (never breaks booking update)
   let smsEvent: SmsEventType | null = null;
   if (statusCheck.data === "confirmed") smsEvent = "booking_confirmed";
   else if (statusCheck.data === "cancelled") smsEvent = "booking_cancelled";
   else if (statusCheck.data === "completed") smsEvent = "booking_completed";
 
   if (smsEvent) {
-    const car = current.cars as { name: string } | null;
+    const car = current.cars as { name: string; seats: number } | null;
     const customer = current.customers as {
       full_name: string;
       phone: string;
     } | null;
     if (customer?.phone) {
-      await sendBookingSmsNotifications(smsEvent, {
-        bookingId: current.id,
-        bookingRef: current.booking_ref,
-        customerName: customer.full_name,
-        customerPhone: customer.phone,
-        carName: car?.name ?? "Rental Car",
-        pickupDate: current.pickup_date,
-        returnDate: current.return_date,
-        totalAmount: Number(current.total_amount),
-      });
+      const notifyTasks: Promise<void>[] = [
+        sendBookingSmsNotifications(smsEvent, {
+          bookingId: current.id,
+          bookingRef: current.booking_ref,
+          customerName: customer.full_name,
+          customerPhone: customer.phone,
+          carName: car?.name ?? "Rental Car",
+          pickupDate: current.pickup_date,
+          returnDate: current.return_date,
+          totalAmount: Number(current.total_amount),
+        }),
+      ];
+
+      if (smsEvent === "booking_confirmed" || smsEvent === "booking_cancelled") {
+        notifyTasks.push(
+          sendBookingWhatsAppNotifications(smsEvent, {
+            bookingId: current.id,
+            bookingRef: current.booking_ref,
+            customerName: customer.full_name,
+            customerPhone: customer.phone,
+            carName: car?.name ?? "Rental Car",
+            seatingCapacity: car?.seats ?? 5,
+            rentalType:
+              current.rental_type === "with_driver"
+                ? "with_driver"
+                : "without_driver",
+            pricingModel:
+              current.pricing_model === "per_km" ? "per_km" : "daily_rate",
+            pickupDate: current.pickup_date,
+            returnDate: current.return_date,
+            estimatedKm:
+              current.estimated_km !== null
+                ? Number(current.estimated_km)
+                : null,
+            dailyRate:
+              current.daily_rate_snapshot !== null
+                ? Number(current.daily_rate_snapshot)
+                : null,
+            perKmRate:
+              current.per_km_rate_snapshot !== null
+                ? Number(current.per_km_rate_snapshot)
+                : null,
+            totalAmount: Number(current.total_amount),
+            bookingStatus: statusCheck.data,
+          })
+        );
+      }
+
+      await Promise.allSettled(notifyTasks);
     }
   }
 
@@ -485,6 +534,8 @@ export async function verifyBookingAdvancePayment(
     .from("bookings")
     .update({
       advance_verification_status: decision,
+      advance_payment_status:
+        decision === "verified" ? "advance_paid" : "payment_failed",
       advance_verified_by: admin.id,
       advance_verified_at: new Date().toISOString(),
     })

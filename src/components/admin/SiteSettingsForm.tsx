@@ -108,50 +108,120 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
         </div>
       </section>
 
-      {/* With Driver — Advance Payment & Official UPI QR */}
+      {/* PAYMENT SETTINGS — Unified 10% Advance, Hold Expiry & Dynamic UPI QR */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-            <QrCode className="h-4 w-4 text-amber-600" />
-            With Driver — Advance Payment &amp; Official UPI QR
+          <h2 className="flex items-center gap-2 text-base font-bold uppercase tracking-wide text-slate-900">
+            <QrCode className="h-4 w-4 text-orange-600" />
+            Payment Settings
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Configure the advance payment rule and upload your real UPI QR code.
-            Customers can scan and submit their UTR/proof, which always requires
-            your manual verification before marking paid.
+            Configure the automatic advance percentage (default 10%), temporary
+            reservation hold timer, and payment gateway mode. Secret API keys
+            are stored strictly in server environment variables — never here.
           </p>
         </div>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <input
+            type="checkbox"
+            name="advanceEnabled"
+            defaultChecked={settings.advanceEnabled}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+          />
+          <span className="text-sm">
+            <strong className="block text-slate-900">
+              Enable automatic advance payment calculation
+            </strong>
+            <span className="text-xs text-slate-600">
+              Automatically calculates Total, Advance Due, and Remaining Balance
+              using each rental type&apos;s existing pricing rules.
+            </span>
+          </span>
+        </label>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Advance Calculation Mode
+              Advance Percentage (%)
+            </span>
+            <input
+              type="number"
+              name="advancePercentage"
+              min={0}
+              max={100}
+              step="0.5"
+              defaultValue={settings.advancePercentage}
+              className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-900 outline-none focus:border-orange-500"
+            />
+          </label>
+
+          <label className="block">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Apply Advance To
             </span>
             <select
-              name="withDriverAdvanceType"
-              defaultValue={settings.withDriverAdvanceType}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-amber-500"
+              name="advanceAppliesTo"
+              defaultValue={settings.advanceAppliesTo}
+              className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-orange-500"
             >
-              <option value="percentage">Percentage of Estimated Total (%)</option>
-              <option value="fixed">Fixed Advance Amount (₹ INR)</option>
+              <option value="both">Both Self Drive &amp; With Driver</option>
+              <option value="with_driver_only">With Driver Only</option>
+              <option value="self_drive_only">Self Drive Only</option>
             </select>
           </label>
 
           <label className="block">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Advance Value (% or ₹)
+              Reservation Hold Timeout (Minutes)
             </span>
             <input
               type="number"
-              name="withDriverAdvanceValue"
-              min={0}
+              name="bookingHoldMinutes"
+              min={5}
+              max={120}
               step="1"
-              placeholder="e.g. 20 (for 20%) or 1000 (for ₹1000)"
-              defaultValue={settings.withDriverAdvanceValue ?? ""}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-amber-500"
+              defaultValue={settings.bookingHoldMinutes}
+              className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-orange-500"
             />
+            <span className="mt-1 block text-[11px] text-slate-500">
+              Unpaid holds expire automatically and release dates after this time.
+            </span>
+          </label>
+
+          <label className="block">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Payment Gateway Mode
+            </span>
+            <select
+              name="paymentGatewayMode"
+              defaultValue={settings.paymentGatewayMode}
+              className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-orange-500"
+            >
+              <option value="razorpay_dynamic_qr">
+                Razorpay Dynamic Single-Use UPI QR (Webhook Verified)
+              </option>
+              <option value="manual_qr">
+                Manual Official UPI QR (Manual Admin Verification)
+              </option>
+              <option value="disabled">
+                Disabled (Direct Pending Request — Cash Only)
+              </option>
+            </select>
           </label>
         </div>
+
+        {/* Keep legacy advance fields hidden/synced so existing DB columns remain consistent */}
+        <input
+          type="hidden"
+          name="withDriverAdvanceType"
+          value={settings.withDriverAdvanceType}
+        />
+        <input
+          type="hidden"
+          name="withDriverAdvanceValue"
+          value={settings.withDriverAdvanceValue ?? ""}
+        />
 
         <div className="grid gap-4 sm:grid-cols-12 sm:items-start">
           <div className="sm:col-span-4">

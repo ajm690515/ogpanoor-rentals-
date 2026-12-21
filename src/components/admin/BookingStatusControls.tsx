@@ -37,6 +37,20 @@ const ACTION_CONFIG: Record<
       icon: "cancel",
     },
   ],
+  awaiting_payment: [
+    {
+      next: "confirmed",
+      label: "Confirm Manually",
+      style: "bg-emerald-600 text-white hover:bg-emerald-700",
+      icon: "check",
+    },
+    {
+      next: "cancelled",
+      label: "Cancel Hold & Release Dates",
+      style: "border border-rose-200 bg-white text-rose-700 hover:bg-rose-50",
+      icon: "cancel",
+    },
+  ],
   confirmed: [
     {
       next: "active",
@@ -68,6 +82,7 @@ const ACTION_CONFIG: Record<
   completed: [],
   rejected: [],
   cancelled: [],
+  expired: [],
 };
 
 function ActionIcon({ icon }: { icon: string }) {

@@ -1,6 +1,7 @@
 "use server";
 
 import { randomBytes, randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -8,8 +9,13 @@ import type { Database } from "@/types/database.types";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { calculateRentalDays } from "@/lib/utils/format";
-import { computeWithDriverAdvance } from "@/lib/utils/advance";
+import { computeAdvanceBreakdown } from "@/lib/utils/advance";
+import {
+  createRazorpayDynamicUpiQr,
+  isRazorpayConfigured,
+} from "@/lib/payments/razorpay";
 import { sendBookingSmsNotifications } from "@/lib/sms/send";
+import { sendBookingWhatsAppNotifications } from "@/lib/whatsapp/send";
 import {
   ALLOWED_LICENSE_MIME_TYPES,
   MAX_LICENSE_FILE_BYTES,
@@ -125,7 +131,9 @@ export async function submitGuestBookingRequest(
   // 1. Verify car exists, is published, and is currently available
   const { data: car, error: carError } = await supabase
     .from("cars")
-    .select("id, name, daily_rate, with_driver_rate_per_km, status, is_published")
+    .select(
+      "id, name, seats, daily_rate, with_driver_rate_per_km, status, is_published"
+    )
     .eq("id", input.carId)
     .maybeSingle();
 
@@ -136,19 +144,21 @@ export async function submitGuestBookingRequest(
     };
   }
 
-  // 2. Check for overlapping bookings (honors site_settings.pending_blocks_dates policy)
+  // 2. Expire stale unpaid holds FIRST, then check for overlapping bookings
+  await supabase.rpc("expire_stale_booking_holds");
+
   const { data: settingsRow } = await supabase
     .from("site_settings")
     .select(
-      "pending_blocks_dates, with_driver_advance_type, with_driver_advance_value, with_driver_proof_upload_enabled"
+      "pending_blocks_dates, advance_enabled, advance_percentage, advance_applies_to, booking_hold_minutes, payment_gateway_mode, with_driver_proof_upload_enabled"
     )
     .eq("id", 1)
     .maybeSingle();
 
-  const blockingStatuses: ("confirmed" | "active" | "pending")[] = settingsRow
-    ?.pending_blocks_dates
-    ? ["confirmed", "active", "pending"]
-    : ["confirmed", "active"];
+  const blockingStatuses: ("confirmed" | "active" | "awaiting_payment" | "pending")[] =
+    settingsRow?.pending_blocks_dates
+      ? ["confirmed", "active", "awaiting_payment", "pending"]
+      : ["confirmed", "active", "awaiting_payment"];
 
   const { data: existingBookings, error: overlapCheckError } = await supabase
     .from("bookings")
@@ -175,9 +185,11 @@ export async function submitGuestBookingRequest(
 
   if (conflictingBooking) {
     const reason =
-      conflictingBooking.booking_status === "pending"
-        ? "These dates are temporarily held by a pending reservation request. Please choose different dates."
-        : "These dates are already booked for this vehicle. Please choose different dates.";
+      conflictingBooking.booking_status === "awaiting_payment"
+        ? "These dates are temporarily locked while another customer completes advance payment. Please try again in a few minutes or choose different dates."
+        : conflictingBooking.booking_status === "pending"
+          ? "These dates are temporarily held by a pending reservation request. Please choose different dates."
+          : "These dates are already booked for this vehicle. Please choose different dates.";
     return {
       error: reason,
       fieldErrors: {
@@ -199,8 +211,6 @@ export async function submitGuestBookingRequest(
   let estimatedKm: number | null = null;
   let perKmRateSnapshot: number | null = null;
   let baseAmount = Number((Number(car.daily_rate) * totalDays).toFixed(2));
-  let advanceRequiredAmount = 0;
-  let estimatedRemainingBalance = baseAmount;
 
   if (isWithDriver) {
     if (
@@ -226,22 +236,34 @@ export async function submitGuestBookingRequest(
     estimatedKm = Number(input.estimatedKm.toFixed(2));
     perKmRateSnapshot = Number(car.with_driver_rate_per_km);
     baseAmount = Number((estimatedKm * perKmRateSnapshot).toFixed(2));
-
-    const advanceCalc = computeWithDriverAdvance({
-      estimatedTotal: baseAmount,
-      advanceType:
-        settingsRow?.with_driver_advance_type === "fixed"
-          ? "fixed"
-          : "percentage",
-      advanceValue:
-        settingsRow?.with_driver_advance_value !== null &&
-        settingsRow?.with_driver_advance_value !== undefined
-          ? Number(settingsRow.with_driver_advance_value)
-          : null,
-    });
-    advanceRequiredAmount = advanceCalc.advanceRequired;
-    estimatedRemainingBalance = advanceCalc.remainingBalance;
   }
+
+  // Automatically calculate advance (default 10%) for applicable rental type(s)
+  const advanceCalc = computeAdvanceBreakdown({
+    estimatedTotal: baseAmount,
+    rentalType: input.rentalType,
+    advanceEnabled: settingsRow?.advance_enabled ?? true,
+    advancePercentage:
+      settingsRow?.advance_percentage !== undefined
+        ? Number(settingsRow.advance_percentage)
+        : 10,
+    advanceAppliesTo: settingsRow?.advance_applies_to ?? "both",
+  });
+  const advanceRequiredAmount = advanceCalc.advanceRequired;
+  const estimatedRemainingBalance = advanceCalc.remainingBalance;
+
+  const gatewayMode = settingsRow?.payment_gateway_mode ?? "manual_qr";
+  const requiresAdvanceFlow =
+    advanceCalc.applies &&
+    advanceRequiredAmount > 0 &&
+    gatewayMode !== "disabled";
+  const holdMinutes = Math.min(
+    120,
+    Math.max(5, Number(settingsRow?.booking_hold_minutes ?? 15))
+  );
+  const holdExpiresAt = requiresAdvanceFlow
+    ? new Date(Date.now() + holdMinutes * 60 * 1000)
+    : null;
 
   const discountAmount = 0;
   const totalAmount = baseAmount;
@@ -396,12 +418,17 @@ export async function submitGuestBookingRequest(
     ? `Rental Type: ${rentalTypeLabel} | ${input.customerNotes}`
     : `Rental Type: ${rentalTypeLabel}`;
 
+  const hasSubmittedProof =
+    isWithDriver && Boolean(input.advanceUtrNumber || uploadedProofPath);
   const advanceVerificationStatus:
     | "not_submitted"
-    | "pending_verification" =
-    isWithDriver && (input.advanceUtrNumber || uploadedProofPath)
-      ? "pending_verification"
-      : "not_submitted";
+    | "pending_verification" = hasSubmittedProof
+    ? "pending_verification"
+    : "not_submitted";
+  const initialBookingStatus: "awaiting_payment" | "pending" =
+    requiresAdvanceFlow && !hasSubmittedProof ? "awaiting_payment" : "pending";
+  const initialAdvancePaymentStatus: "awaiting_payment" | "pending_verification" =
+    hasSubmittedProof ? "pending_verification" : "awaiting_payment";
 
   const bookingRef = generateBookingRef();
   const { data: insertedBooking, error: bookingError } = await supabase
@@ -417,7 +444,7 @@ export async function submitGuestBookingRequest(
       base_amount: baseAmount,
       discount_amount: discountAmount,
       total_amount: totalAmount,
-      booking_status: "pending",
+      booking_status: initialBookingStatus,
       payment_status: "unpaid",
       rental_type: input.rentalType,
       pricing_model: pricingModel,
@@ -428,6 +455,11 @@ export async function submitGuestBookingRequest(
       advance_utr_number: isWithDriver ? (input.advanceUtrNumber ?? null) : null,
       advance_proof_path: uploadedProofPath,
       advance_verification_status: advanceVerificationStatus,
+      advance_payment_status: initialAdvancePaymentStatus,
+      hold_expires_at:
+        initialBookingStatus === "awaiting_payment" && holdExpiresAt
+          ? holdExpiresAt.toISOString()
+          : null,
       pickup_location: input.pickupLocation ?? null,
       customer_notes: combinedCustomerNotes,
     })
@@ -445,7 +477,7 @@ export async function submitGuestBookingRequest(
     if (bookingError?.code === "23P01") {
       return {
         error:
-          "These dates were just booked by another customer. Please choose different dates.",
+          "These dates were just locked by another customer. Please choose different dates.",
       };
     }
     return {
@@ -453,17 +485,109 @@ export async function submitGuestBookingRequest(
     };
   }
 
-  // 7. Trigger SMS notifications (non-fatal — failures logged in notification_logs)
-  await sendBookingSmsNotifications("booking_created", {
-    bookingId: insertedBooking.id,
-    bookingRef,
-    customerName: input.fullName,
-    customerPhone: normalizedPhone,
-    carName: car.name,
-    pickupDate: input.pickupDate,
-    returnDate: input.returnDate,
-    totalAmount,
-  });
+  // 6b. Create unique payment attempt & real Dynamic UPI QR when Razorpay is enabled
+  let redirectToPayPage = false;
+  if (requiresAdvanceFlow && initialBookingStatus === "awaiting_payment") {
+    const paymentRef = `PAY-${bookingRef}-01`;
+    const closeByUnix = holdExpiresAt
+      ? Math.floor(holdExpiresAt.getTime() / 1000)
+      : Math.floor(Date.now() / 1000) + 900;
+
+    if (gatewayMode === "razorpay_dynamic_qr" && isRazorpayConfigured()) {
+      try {
+        const qr = await createRazorpayDynamicUpiQr({
+          paymentReference: paymentRef,
+          bookingRef,
+          carName: car.name,
+          amountInr: advanceRequiredAmount,
+          closeByUnix,
+        });
+        await supabase.from("booking_payment_attempts").insert({
+          booking_id: insertedBooking.id,
+          payment_reference: paymentRef,
+          gateway: "razorpay",
+          gateway_qr_id: qr.qrId,
+          amount: advanceRequiredAmount,
+          currency: "INR",
+          status: "awaiting_payment",
+          qr_image_url: qr.imageUrl,
+          expires_at: new Date(qr.closeByUnix * 1000).toISOString(),
+        });
+      } catch (qrErr) {
+        // Non-fatal fallback: keep booking hold safely & let customer pay via manual desk flow
+        const reason =
+          qrErr instanceof Error
+            ? qrErr.message.slice(0, 300)
+            : "Dynamic QR unavailable";
+        await supabase.from("booking_payment_attempts").insert({
+          booking_id: insertedBooking.id,
+          payment_reference: paymentRef,
+          gateway: "manual_upi",
+          amount: advanceRequiredAmount,
+          currency: "INR",
+          status: "awaiting_payment",
+          expires_at: holdExpiresAt?.toISOString() ?? null,
+          failure_reason: reason,
+        });
+      }
+    } else {
+      await supabase.from("booking_payment_attempts").insert({
+        booking_id: insertedBooking.id,
+        payment_reference: paymentRef,
+        gateway: "manual_upi",
+        amount: advanceRequiredAmount,
+        currency: "INR",
+        status: "awaiting_payment",
+        expires_at: holdExpiresAt?.toISOString() ?? null,
+      });
+    }
+    redirectToPayPage = true;
+  }
+
+  // 7. Trigger SMS & WhatsApp notifications in parallel (non-fatal — failures logged in notification_logs)
+  await Promise.allSettled([
+    sendBookingSmsNotifications("booking_created", {
+      bookingId: insertedBooking.id,
+      bookingRef,
+      customerName: input.fullName,
+      customerPhone: normalizedPhone,
+      carName: car.name,
+      pickupDate: input.pickupDate,
+      returnDate: input.returnDate,
+      totalAmount,
+    }),
+    sendBookingWhatsAppNotifications("booking_created", {
+      bookingId: insertedBooking.id,
+      bookingRef,
+      customerName: input.fullName,
+      customerPhone: normalizedPhone,
+      carName: car.name,
+      seatingCapacity: car.seats,
+      rentalType: input.rentalType,
+      pricingModel,
+      pickupDate: input.pickupDate,
+      returnDate: input.returnDate,
+      estimatedKm,
+      dailyRate: dailyRateSnapshot,
+      perKmRate: perKmRateSnapshot,
+      totalAmount,
+      bookingStatus: "pending",
+    }),
+  ]);
+
+  // Set short-lived HttpOnly cookie so ONLY the submitting browser sees booking & payment details
+  try {
+    const cookieStore = await cookies();
+    cookieStore.set("ogp_last_booking_ref", bookingRef, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 30, // 30 minutes
+    });
+  } catch {
+    // Non-fatal: success page still displays the public reference safely
+  }
 
   revalidatePath("/");
   revalidatePath("/cars");
@@ -472,5 +596,107 @@ export async function submitGuestBookingRequest(
   revalidatePath("/admin/calendar");
   revalidatePath("/admin/bookings");
 
+  if (redirectToPayPage) {
+    redirect(`/booking/pay/${bookingRef}`);
+  }
   redirect(`/booking/success/${bookingRef}`);
+}
+
+/**
+ * Cookie-gated manual UTR/proof submission from /booking/pay/[ref] fallback mode.
+ * NEVER marks payment as 'advance_paid' or confirms booking — always sets 'pending_verification'.
+ */
+export async function submitManualAdvanceProof(
+  formData: FormData
+): Promise<{ error?: string; success?: string }> {
+  const ref = String(formData.get("bookingRef") ?? "")
+    .replace(/[^A-Z0-9-]/gi, "")
+    .slice(0, 24)
+    .toUpperCase();
+  const utr = String(formData.get("advanceUtrNumber") ?? "")
+    .trim()
+    .slice(0, 64);
+
+  if (!ref || utr.length < 6) {
+    return { error: "Enter a valid payment reference / UTR number (min 6 characters)." };
+  }
+
+  const cookieStore = await cookies();
+  const submittedRef = cookieStore.get("ogp_last_booking_ref")?.value;
+  if (!submittedRef || submittedRef.toUpperCase() !== ref) {
+    return { error: "Unauthorized session for this booking." };
+  }
+
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return { error: "Payment verification service is unavailable." };
+  }
+
+  const supabase = createServiceRoleClient();
+  const { data: booking } = await supabase
+    .from("bookings")
+    .select("id, customer_id, advance_payment_status")
+    .eq("booking_ref", ref)
+    .maybeSingle();
+
+  if (!booking) {
+    return { error: "Booking not found." };
+  }
+  if (booking.advance_payment_status === "advance_paid") {
+    return { success: "Advance payment is already verified." };
+  }
+
+  let proofPath: string | null = null;
+  const proofEntry = formData.get("advanceProofFile");
+  if (proofEntry instanceof File && proofEntry.size > 0) {
+    if (
+      !ALLOWED_LICENSE_MIME_TYPES.includes(
+        proofEntry.type as (typeof ALLOWED_LICENSE_MIME_TYPES)[number]
+      )
+    ) {
+      return { error: "Payment proof must be JPG, PNG, WebP, or PDF." };
+    }
+    if (proofEntry.size > MAX_LICENSE_FILE_BYTES) {
+      return { error: "Payment proof must be 5 MB or smaller." };
+    }
+    const ext = getExtensionForLicenseMime(proofEntry.type);
+    if (!ext) return { error: "Unsupported payment proof format." };
+
+    const storagePath = `payment-proofs/${booking.customer_id}/${randomUUID()}.${ext}`;
+    const buffer = Buffer.from(await proofEntry.arrayBuffer());
+    const { error: uploadErr } = await supabase.storage
+      .from("customer-documents")
+      .upload(storagePath, buffer, {
+        contentType: proofEntry.type,
+        upsert: false,
+      });
+    if (uploadErr) {
+      return { error: "Could not upload payment proof screenshot." };
+    }
+    proofPath = storagePath;
+  }
+
+  await supabase
+    .from("bookings")
+    .update({
+      advance_utr_number: utr,
+      ...(proofPath ? { advance_proof_path: proofPath } : {}),
+      advance_verification_status: "pending_verification",
+      advance_payment_status: "pending_verification",
+      booking_status: "pending",
+      hold_expires_at: null,
+    })
+    .eq("id", booking.id);
+
+  await supabase
+    .from("booking_payment_attempts")
+    .update({ status: "pending_verification" })
+    .eq("booking_id", booking.id)
+    .in("status", ["created", "awaiting_payment"]);
+
+  revalidatePath("/admin/bookings");
+  revalidatePath(`/admin/bookings/${booking.id}`);
+  return {
+    success:
+      "UTR submitted for manual verification. Admin will confirm your booking after verifying the transfer.",
+  };
 }

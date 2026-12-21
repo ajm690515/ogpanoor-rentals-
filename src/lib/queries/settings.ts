@@ -1,4 +1,5 @@
 import "server-only";
+import type { AdvanceAppliesTo, PaymentGatewayMode } from "@/types/domain";
 import { createPublicClient } from "@/lib/supabase/public";
 import { getPublicSupabaseEnv } from "@/lib/supabase/env";
 
@@ -6,6 +7,11 @@ export interface SiteSettings {
   pendingBlocksDates: boolean;
   defaultIncludedKmPerDay: number | null;
   defaultExtraKmCharge: number | null;
+  advanceEnabled: boolean;
+  advancePercentage: number;
+  advanceAppliesTo: AdvanceAppliesTo;
+  bookingHoldMinutes: number;
+  paymentGatewayMode: PaymentGatewayMode;
   withDriverAdvanceType: "fixed" | "percentage";
   withDriverAdvanceValue: number | null;
   withDriverUpiQrPath: string | null;
@@ -22,6 +28,11 @@ const FALLBACK_SETTINGS: SiteSettings = {
   pendingBlocksDates: false,
   defaultIncludedKmPerDay: null,
   defaultExtraKmCharge: null,
+  advanceEnabled: true,
+  advancePercentage: 10,
+  advanceAppliesTo: "both",
+  bookingHoldMinutes: 15,
+  paymentGatewayMode: "manual_qr",
   withDriverAdvanceType: "percentage",
   withDriverAdvanceValue: null,
   withDriverUpiQrPath: null,
@@ -64,6 +75,14 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       data.default_extra_km_charge !== null
         ? Number(data.default_extra_km_charge)
         : null,
+    advanceEnabled: data.advance_enabled ?? true,
+    advancePercentage:
+      data.advance_percentage !== undefined
+        ? Number(data.advance_percentage)
+        : 10,
+    advanceAppliesTo: data.advance_applies_to ?? "both",
+    bookingHoldMinutes: Number(data.booking_hold_minutes ?? 15),
+    paymentGatewayMode: data.payment_gateway_mode ?? "manual_qr",
     withDriverAdvanceType:
       data.with_driver_advance_type === "fixed" ? "fixed" : "percentage",
     withDriverAdvanceValue:

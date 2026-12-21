@@ -25,6 +25,7 @@ import { PAYMENT_TYPE_LABELS } from "@/lib/validation/payment";
 import { formatDate, formatINR } from "@/lib/utils/format";
 import { buildWhatsAppBookingUrl } from "@/lib/utils/whatsapp";
 import {
+  AdvancePaymentStatusBadge,
   BookingStatusBadge,
   PaymentStatusBadge,
 } from "@/components/ui/StatusBadge";
@@ -102,6 +103,13 @@ export default async function AdminBookingDetailPage({
               Booking
             </p>
             <BookingStatusBadge status={booking.bookingStatus} />
+          </div>
+          <div className="h-8 w-px bg-slate-200" />
+          <div className="text-right">
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              Advance
+            </p>
+            <AdvancePaymentStatusBadge status={booking.advancePaymentStatus} />
           </div>
           <div className="h-8 w-px bg-slate-200" />
           <div className="text-right">
@@ -338,47 +346,70 @@ export default async function AdminBookingDetailPage({
             extraKmRate={inspections.extraKmRate}
           />
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <MessageSquareText className="h-4 w-4 text-amber-600" />
-              SMS Notification Log
+          <section className="rounded-2xl border border-[#262932] bg-[#08090C] p-6 text-white shadow-sm">
+            <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <MessageSquareText className="h-4 w-4 text-[#FF5A1F]" />
+              WhatsApp &amp; SMS Notification Log
             </h2>
-            <p className="mb-4 mt-1 text-xs text-slate-500">
-              Provider status is stored here to prevent duplicate SMS sends.
+            <p className="mb-4 mt-1 text-xs text-[#A6A8B0]">
+              Tracks real provider status with idempotency keys to prevent
+              duplicate messages. Messages show{" "}
+              <span className="font-semibold text-white">accepted</span> until
+              Meta&apos;s webhook confirms{" "}
+              <span className="font-semibold text-[#D4FF24]">delivered</span> or{" "}
+              <span className="font-semibold text-[#D4FF24]">read</span>.
               Failures never cancel or lose bookings.
             </p>
             {smsLogs.length === 0 ? (
-              <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
-                No SMS notifications logged for this booking yet.
+              <p className="rounded-xl border border-[#262932] bg-[#15171D] p-4 text-xs text-[#A6A8B0]">
+                No WhatsApp or SMS notifications logged for this booking yet.
               </p>
             ) : (
-              <ul className="space-y-2">
+              <ul className="space-y-2.5">
                 {smsLogs.map((log) => (
                   <li
                     key={log.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#262932] bg-[#15171D] px-3.5 py-3 text-xs"
                   >
-                    <div>
-                      <p className="font-semibold text-slate-900">
-                        {log.eventType.replace(/_/g, " ")} →{" "}
-                        <span className="capitalize">{log.recipientRole}</span>
-                      </p>
-                      <p className="font-mono text-[11px] text-slate-500">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            log.channel === "whatsapp"
+                              ? "border border-[#D4FF24]/35 bg-[#D4FF24]/10 text-[#D4FF24]"
+                              : "border border-[#FF5A1F]/35 bg-[#FF5A1F]/10 text-[#FF5A1F]"
+                          }`}
+                        >
+                          {log.channel}
+                        </span>
+                        <p className="font-semibold text-white">
+                          {log.eventType.replace(/_/g, " ")} →{" "}
+                          <span className="capitalize">{log.recipientRole}</span>
+                        </p>
+                      </div>
+                      <p className="mt-1 font-mono text-[11px] text-[#A6A8B0]">
                         {log.recipientPhone} · {log.provider}
+                        {log.providerMessageId
+                          ? ` · id: ${log.providerMessageId.slice(0, 18)}…`
+                          : ""}
                       </p>
                       {log.errorMessage && (
-                        <p className="mt-0.5 text-[11px] text-slate-600">
+                        <p className="mt-1 text-[11px] text-rose-300">
                           {log.errorMessage}
                         </p>
                       )}
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
-                        log.status === "sent"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : log.status === "failed"
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-slate-200 text-slate-700"
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
+                        log.status === "delivered" || log.status === "read"
+                          ? "bg-[#D4FF24] text-[#08090C]"
+                          : log.status === "sent"
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : log.status === "accepted"
+                              ? "bg-[#FF5A1F]/20 text-[#FF5A1F]"
+                              : log.status === "failed"
+                                ? "bg-rose-500/20 text-rose-300"
+                                : "bg-neutral-700/60 text-[#A6A8B0]"
                       }`}
                     >
                       {log.status}

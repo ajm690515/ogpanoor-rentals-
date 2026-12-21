@@ -1,4 +1,5 @@
 import type {
+  AdvancePaymentStatus,
   BookingStatus,
   CarStatus,
   PaymentStatus,
@@ -11,6 +12,10 @@ export const BOOKING_STATUS_STYLES: Record<
   pending: {
     label: "Pending",
     className: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
+  },
+  awaiting_payment: {
+    label: "Awaiting Payment",
+    className: "bg-orange-50 text-orange-800 ring-1 ring-inset ring-orange-200",
   },
   confirmed: {
     label: "Confirmed",
@@ -31,6 +36,36 @@ export const BOOKING_STATUS_STYLES: Record<
   cancelled: {
     label: "Cancelled",
     className: "bg-zinc-100 text-zinc-600 ring-1 ring-inset ring-zinc-200",
+  },
+  expired: {
+    label: "Expired",
+    className: "bg-neutral-100 text-neutral-600 ring-1 ring-inset ring-neutral-200",
+  },
+};
+
+export const ADVANCE_PAYMENT_STATUS_STYLES: Record<
+  AdvancePaymentStatus,
+  { label: string; className: string }
+> = {
+  awaiting_payment: {
+    label: "Awaiting Payment",
+    className: "bg-orange-50 text-orange-800 ring-1 ring-inset ring-orange-200",
+  },
+  pending_verification: {
+    label: "Payment Pending Verification",
+    className: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
+  },
+  advance_paid: {
+    label: "Advance Paid",
+    className: "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
+  },
+  payment_failed: {
+    label: "Payment Failed",
+    className: "bg-rose-50 text-rose-800 ring-1 ring-inset ring-rose-200",
+  },
+  refunded: {
+    label: "Refunded",
+    className: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
   },
 };
 

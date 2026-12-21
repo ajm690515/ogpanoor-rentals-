@@ -1,5 +1,6 @@
 import "server-only";
 import type {
+  AdvancePaymentStatus,
   AdvanceVerificationStatus,
   BookingStatus,
   PaymentStatus,
@@ -49,6 +50,8 @@ export interface AdminBookingDetail extends AdminBookingListItem {
   advanceUtrNumber: string | null;
   advanceProofSignedUrl: string | null;
   advanceVerificationStatus: AdvanceVerificationStatus;
+  advancePaymentStatus: AdvancePaymentStatus;
+  holdExpiresAt: string | null;
   advanceVerifiedAt: string | null;
   pickupLocation: string | null;
   customerEmail: string | null;
@@ -202,6 +205,8 @@ export async function getAdminBookingById(
       advance_utr_number,
       advance_proof_path,
       advance_verification_status,
+      advance_payment_status,
+      hold_expires_at,
       advance_verified_at,
       pickup_location,
       customer_notes,
@@ -285,6 +290,8 @@ export async function getAdminBookingById(
     advanceUtrNumber: row.advance_utr_number ?? null,
     advanceProofSignedUrl: proofSignedUrl,
     advanceVerificationStatus: row.advance_verification_status,
+    advancePaymentStatus: row.advance_payment_status,
+    holdExpiresAt: row.hold_expires_at ?? null,
     advanceVerifiedAt: row.advance_verified_at ?? null,
     pickupLocation: row.pickup_location,
     customerNotes: row.customer_notes,
@@ -336,11 +343,22 @@ export interface NotificationLogItem {
     | "booking_completed";
   recipientRole: "admin" | "customer";
   recipientPhone: string;
+  channel: "sms" | "whatsapp";
   provider: string;
-  status: "pending" | "sent" | "failed" | "skipped";
+  providerMessageId: string | null;
+  status:
+    | "pending"
+    | "accepted"
+    | "sent"
+    | "delivered"
+    | "read"
+    | "failed"
+    | "skipped";
   errorMessage: string | null;
   createdAt: string;
   sentAt: string | null;
+  deliveredAt: string | null;
+  readAt: string | null;
 }
 
 export async function getNotificationLogsForBooking(
@@ -351,7 +369,7 @@ export async function getNotificationLogsForBooking(
   const { data, error } = await supabase
     .from("notification_logs")
     .select(
-      "id, event_type, recipient_role, recipient_phone, provider, status, error_message, created_at, sent_at"
+      "id, event_type, recipient_role, recipient_phone, channel, provider, provider_message_id, status, error_message, created_at, sent_at, delivered_at, read_at"
     )
     .eq("booking_id", bookingId)
     .order("created_at", { ascending: false });
@@ -363,10 +381,14 @@ export async function getNotificationLogsForBooking(
     eventType: row.event_type,
     recipientRole: row.recipient_role,
     recipientPhone: row.recipient_phone,
+    channel: row.channel === "whatsapp" ? "whatsapp" : "sms",
     provider: row.provider,
+    providerMessageId: row.provider_message_id,
     status: row.status,
     errorMessage: row.error_message,
     createdAt: row.created_at,
     sentAt: row.sent_at,
+    deliveredAt: row.delivered_at,
+    readAt: row.read_at,
   }));
 }

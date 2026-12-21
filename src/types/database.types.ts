@@ -178,11 +178,13 @@ export type Database = {
           total_amount: number;
           booking_status:
             | "pending"
+            | "awaiting_payment"
             | "confirmed"
             | "active"
             | "completed"
             | "rejected"
-            | "cancelled";
+            | "cancelled"
+            | "expired";
           payment_status: "unpaid" | "partially_paid" | "paid" | "refunded";
           rental_type: "with_driver" | "without_driver";
           pricing_model: "daily_rate" | "per_km";
@@ -197,6 +199,13 @@ export type Database = {
             | "pending_verification"
             | "verified"
             | "rejected";
+          advance_payment_status:
+            | "awaiting_payment"
+            | "pending_verification"
+            | "advance_paid"
+            | "payment_failed"
+            | "refunded";
+          hold_expires_at: string | null;
           advance_verified_by: string | null;
           advance_verified_at: string | null;
           pickup_location: string | null;
@@ -221,11 +230,13 @@ export type Database = {
           total_amount: number;
           booking_status?:
             | "pending"
+            | "awaiting_payment"
             | "confirmed"
             | "active"
             | "completed"
             | "rejected"
-            | "cancelled";
+            | "cancelled"
+            | "expired";
           payment_status?: "unpaid" | "partially_paid" | "paid" | "refunded";
           rental_type?: "with_driver" | "without_driver";
           pricing_model?: "daily_rate" | "per_km";
@@ -240,6 +251,13 @@ export type Database = {
             | "pending_verification"
             | "verified"
             | "rejected";
+          advance_payment_status?:
+            | "awaiting_payment"
+            | "pending_verification"
+            | "advance_paid"
+            | "payment_failed"
+            | "refunded";
+          hold_expires_at?: string | null;
           advance_verified_by?: string | null;
           advance_verified_at?: string | null;
           pickup_location?: string | null;
@@ -408,13 +426,23 @@ export type Database = {
             | "booking_completed";
           recipient_role: "admin" | "customer";
           recipient_phone: string;
+          channel: "sms" | "whatsapp";
           provider: string;
           provider_message_id: string | null;
-          status: "pending" | "sent" | "failed" | "skipped";
+          status:
+            | "pending"
+            | "accepted"
+            | "sent"
+            | "delivered"
+            | "read"
+            | "failed"
+            | "skipped";
           error_message: string | null;
           idempotency_key: string;
           created_at: string;
           sent_at: string | null;
+          delivered_at: string | null;
+          read_at: string | null;
         };
         Insert: {
           id?: string;
@@ -426,13 +454,23 @@ export type Database = {
             | "booking_completed";
           recipient_role: "admin" | "customer";
           recipient_phone: string;
+          channel?: "sms" | "whatsapp";
           provider: string;
           provider_message_id?: string | null;
-          status: "pending" | "sent" | "failed" | "skipped";
+          status:
+            | "pending"
+            | "accepted"
+            | "sent"
+            | "delivered"
+            | "read"
+            | "failed"
+            | "skipped";
           error_message?: string | null;
           idempotency_key: string;
           created_at?: string;
           sent_at?: string | null;
+          delivered_at?: string | null;
+          read_at?: string | null;
         };
         Update: Partial<
           Database["public"]["Tables"]["notification_logs"]["Insert"]
@@ -458,6 +496,11 @@ export type Database = {
           with_driver_upi_qr_path: string | null;
           with_driver_upi_instructions: string;
           with_driver_proof_upload_enabled: boolean;
+          advance_enabled: boolean;
+          advance_percentage: number;
+          advance_applies_to: "both" | "with_driver_only" | "self_drive_only";
+          booking_hold_minutes: number;
+          payment_gateway_mode: "disabled" | "manual_qr" | "razorpay_dynamic_qr";
           rental_conditions: string;
           business_phone: string;
           business_location: string;
@@ -474,6 +517,11 @@ export type Database = {
           with_driver_upi_qr_path?: string | null;
           with_driver_upi_instructions?: string;
           with_driver_proof_upload_enabled?: boolean;
+          advance_enabled?: boolean;
+          advance_percentage?: number;
+          advance_applies_to?: "both" | "with_driver_only" | "self_drive_only";
+          booking_hold_minutes?: number;
+          payment_gateway_mode?: "disabled" | "manual_qr" | "razorpay_dynamic_qr";
           rental_conditions?: string;
           business_phone?: string;
           business_location?: string;
@@ -597,6 +645,94 @@ export type Database = {
         >;
         Relationships: [];
       };
+      booking_payment_attempts: {
+        Row: {
+          id: string;
+          booking_id: string;
+          payment_reference: string;
+          gateway: "razorpay" | "manual_upi";
+          gateway_order_id: string | null;
+          gateway_qr_id: string | null;
+          gateway_payment_id: string | null;
+          amount: number;
+          currency: string;
+          status:
+            | "created"
+            | "awaiting_payment"
+            | "pending_verification"
+            | "advance_paid"
+            | "payment_failed"
+            | "refunded"
+            | "expired";
+          qr_image_url: string | null;
+          expires_at: string | null;
+          failure_reason: string | null;
+          verified_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          booking_id: string;
+          payment_reference: string;
+          gateway: "razorpay" | "manual_upi";
+          gateway_order_id?: string | null;
+          gateway_qr_id?: string | null;
+          gateway_payment_id?: string | null;
+          amount: number;
+          currency?: string;
+          status?:
+            | "created"
+            | "awaiting_payment"
+            | "pending_verification"
+            | "advance_paid"
+            | "payment_failed"
+            | "refunded"
+            | "expired";
+          qr_image_url?: string | null;
+          expires_at?: string | null;
+          failure_reason?: string | null;
+          verified_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["booking_payment_attempts"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "booking_payment_attempts_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      payment_webhook_events: {
+        Row: {
+          event_id: string;
+          gateway: "razorpay";
+          event_type: string;
+          received_at: string;
+          processed_at: string | null;
+          status: "received" | "processed" | "ignored" | "failed";
+          error_message: string | null;
+        };
+        Insert: {
+          event_id: string;
+          gateway: "razorpay";
+          event_type: string;
+          received_at?: string;
+          processed_at?: string | null;
+          status?: "received" | "processed" | "ignored" | "failed";
+          error_message?: string | null;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["payment_webhook_events"]["Insert"]
+        >;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -619,6 +755,10 @@ export type Database = {
           return_date: string;
           range_status: "confirmed" | "pending";
         }[];
+      };
+      expire_stale_booking_holds: {
+        Args: Record<string, never>;
+        Returns: number;
       };
     };
     Enums: Record<string, never>;
