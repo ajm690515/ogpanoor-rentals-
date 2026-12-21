@@ -211,11 +211,14 @@ export async function updateBookingStatus(
     }
   }
 
+  revalidatePath("/");
+  revalidatePath("/cars");
+  revalidatePath("/cars/[slug]", "page");
   revalidatePath("/admin");
+  revalidatePath("/admin/fleet");
   revalidatePath("/admin/calendar");
   revalidatePath("/admin/bookings");
   revalidatePath(`/admin/bookings/${idCheck.data}`);
-  revalidatePath("/cars");
   return {
     success: `Booking status updated to ${statusCheck.data}.`,
   };
@@ -370,11 +373,14 @@ export async function editBookingDetails(
     return { error: updateError.message };
   }
 
+  revalidatePath("/");
+  revalidatePath("/cars");
+  revalidatePath("/cars/[slug]", "page");
   revalidatePath("/admin");
+  revalidatePath("/admin/fleet");
   revalidatePath("/admin/calendar");
   revalidatePath("/admin/bookings");
   revalidatePath(`/admin/bookings/${idCheck.data}`);
-  revalidatePath("/cars");
   return { success: "Booking updated and availability verified." };
 }
 

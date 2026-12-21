@@ -16,7 +16,7 @@ import {
 import { getPublishedCarBySlug } from "@/lib/queries/cars";
 import { getCarAvailabilityCalendar } from "@/lib/queries/availability";
 import { getSiteSettings } from "@/lib/queries/settings";
-import { formatINR } from "@/lib/utils/format";
+import { formatINR, getTodayIST } from "@/lib/utils/format";
 import { CarGallery } from "@/components/storefront/CarGallery";
 import { CustomerAvailabilityCalendar } from "@/components/storefront/CustomerAvailabilityCalendar";
 
@@ -81,6 +81,12 @@ export default async function CarDetailPage({
   ];
 
   const isAvailable = car.status === "available";
+  const todayIso = getTodayIST();
+  const isBookedToday =
+    isAvailable &&
+    blockedRanges.some(
+      (r) => r.pickupDate <= todayIso && r.returnDate > todayIso
+    );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
@@ -108,14 +114,18 @@ export default async function CarDetailPage({
                 </h1>
               </div>
 
-              {isAvailable ? (
+              {!isAvailable ? (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/35 bg-amber-950/50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
+                  Maintenance
+                </span>
+              ) : isBookedToday ? (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-neutral-500/40 bg-neutral-800 px-3 py-1 text-xs font-bold uppercase tracking-wider text-neutral-200">
+                  Booked Today
+                </span>
+              ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-[#D4FF24]/30 bg-[#D4FF24]/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#D4FF24]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#D4FF24]" />
                   Available
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/35 bg-amber-950/50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
-                  Maintenance
                 </span>
               )}
             </div>

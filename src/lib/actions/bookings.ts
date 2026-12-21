@@ -1,6 +1,7 @@
 "use server";
 
 import { randomBytes, randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Database } from "@/types/database.types";
@@ -132,12 +133,23 @@ export async function submitGuestBookingRequest(
     };
   }
 
-  // 2. Check for overlapping confirmed/active bookings (half-open '[)')
+  // 2. Check for overlapping bookings (honors site_settings.pending_blocks_dates policy)
+  const { data: settingsRow } = await supabase
+    .from("site_settings")
+    .select("pending_blocks_dates")
+    .eq("id", 1)
+    .maybeSingle();
+
+  const blockingStatuses: ("confirmed" | "active" | "pending")[] = settingsRow
+    ?.pending_blocks_dates
+    ? ["confirmed", "active", "pending"]
+    : ["confirmed", "active"];
+
   const { data: existingBookings, error: overlapCheckError } = await supabase
     .from("bookings")
-    .select("pickup_date, return_date")
+    .select("pickup_date, return_date, booking_status")
     .eq("car_id", car.id)
-    .in("booking_status", ["confirmed", "active"])
+    .in("booking_status", blockingStatuses)
     .gt("return_date", input.pickupDate)
     .lt("pickup_date", input.returnDate);
 
@@ -147,7 +159,7 @@ export async function submitGuestBookingRequest(
     };
   }
 
-  const hasConflict = (existingBookings ?? []).some((b) =>
+  const conflictingBooking = (existingBookings ?? []).find((b) =>
     rangesOverlapHalfOpen(
       input.pickupDate,
       input.returnDate,
@@ -156,10 +168,13 @@ export async function submitGuestBookingRequest(
     )
   );
 
-  if (hasConflict) {
+  if (conflictingBooking) {
+    const reason =
+      conflictingBooking.booking_status === "pending"
+        ? "These dates are temporarily held by a pending reservation request. Please choose different dates."
+        : "These dates are already booked for this vehicle. Please choose different dates.";
     return {
-      error:
-        "These dates overlap with an existing confirmed booking. Please choose different dates.",
+      error: reason,
       fieldErrors: {
         pickupDate: "Selected dates are already booked.",
       },
@@ -302,6 +317,12 @@ export async function submitGuestBookingRequest(
         .from("customer-documents")
         .remove([uploadedLicensePath]);
     }
+    if (bookingError?.code === "23P01") {
+      return {
+        error:
+          "These dates were just booked by another customer. Please choose different dates.",
+      };
+    }
     return {
       error: "Could not submit your booking request. Please try again.",
     };
@@ -318,6 +339,13 @@ export async function submitGuestBookingRequest(
     returnDate: input.returnDate,
     totalAmount,
   });
+
+  revalidatePath("/");
+  revalidatePath("/cars");
+  revalidatePath("/cars/[slug]", "page");
+  revalidatePath("/admin");
+  revalidatePath("/admin/calendar");
+  revalidatePath("/admin/bookings");
 
   redirect(`/booking/success/${bookingRef}`);
 }

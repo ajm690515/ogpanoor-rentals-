@@ -4,8 +4,16 @@ import Link from "next/link";
 import { CalendarDays, CarFront } from "lucide-react";
 import { getPublishedCars } from "@/lib/queries/cars";
 import { getAvailableCarIds } from "@/lib/queries/availability";
-import { calculateRentalDays, formatDate } from "@/lib/utils/format";
-import { CarCard } from "@/components/storefront/CarCard";
+import {
+  addDays,
+  calculateRentalDays,
+  formatDate,
+  getTodayIST,
+} from "@/lib/utils/format";
+import {
+  CarCard,
+  type CardAvailabilityState,
+} from "@/components/storefront/CarCard";
 import { CarFilters } from "@/components/storefront/CarFilters";
 import { cn } from "@/lib/utils/cn";
 
@@ -41,23 +49,45 @@ export default async function CarsPage({
   const returnDate = params.return ?? "";
   const days = pickup && returnDate ? calculateRentalDays(pickup, returnDate) : 0;
 
+  const todayIso = getTodayIST();
+  const checkStart = days > 0 ? pickup : todayIso;
+  const checkEnd = days > 0 ? returnDate : addDays(todayIso, 1);
+
   let availableIds: Set<string> | null = null;
-  if (source === "live" && days > 0) {
-    const ids = await getAvailableCarIds(pickup, returnDate);
+  if (source === "live") {
+    const ids = await getAvailableCarIds(checkStart, checkEnd);
     if (ids !== null) {
       availableIds = new Set(ids);
     }
   }
 
-  const filtered = allCars.filter((car) => {
+  const matchesFilters = allCars.filter((car) => {
     if (seats !== "All" && String(car.seats) !== seats) return false;
     if (category !== "All" && car.category !== category) return false;
     if (transmission !== "All" && car.transmission !== transmission)
       return false;
     if (fuel !== "All" && car.fuelType !== fuel) return false;
-    if (availableIds !== null && !availableIds.has(car.id)) return false;
     return true;
   });
+
+  // Truthful real-time status per car (never mark a booked car as AVAILABLE)
+  const withStatus = matchesFilters
+    .map((car) => {
+      let state: CardAvailabilityState = "available";
+      if (car.status !== "available") {
+        state = "maintenance";
+      } else if (availableIds !== null && !availableIds.has(car.id)) {
+        state = "booked";
+      }
+      return { car, state };
+    })
+    .sort((a, b) => {
+      const order = { available: 0, booked: 1, maintenance: 2 };
+      return order[a.state] - order[b.state];
+    });
+
+  const availableCount = withStatus.filter((x) => x.state === "available").length;
+  const bookedCount = withStatus.filter((x) => x.state === "booked").length;
 
   const carryQuery = new URLSearchParams();
   if (pickup) carryQuery.set("pickup", pickup);
@@ -78,11 +108,11 @@ export default async function CarsPage({
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#FF5A1F]">
             Live Fleet Catalog
           </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             {heading}
           </h1>
-          <p className="mt-2 text-sm text-neutral-400">
-            Real-time published fleet with conflict-free date availability.
+          <p className="mt-2 text-sm text-[#A6A8B0]">
+            Real-time published fleet with live conflict-free availability.
           </p>
         </div>
 
@@ -111,7 +141,7 @@ export default async function CarsPage({
       <div className="mt-6">
         <Suspense
           fallback={
-            <div className="h-24 animate-pulse rounded-2xl bg-neutral-900" />
+            <div className="h-24 animate-pulse rounded-xl bg-[#15171D]" />
           }
         >
           <CarFilters />
@@ -121,31 +151,46 @@ export default async function CarsPage({
       {pickup && returnDate && days > 0 && (
         <div className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#D4FF24]/30 bg-[#D4FF24]/10 px-3.5 py-1.5 text-xs font-medium text-[#D4FF24]">
           <CalendarDays className="h-3.5 w-3.5" />
-          Showing available cars for {formatDate(pickup)} →{" "}
+          Availability checked for {formatDate(pickup)} →{" "}
           {formatDate(returnDate)} ({days} {days === 1 ? "day" : "days"})
         </div>
       )}
 
-      <div className="mt-6 text-xs text-neutral-400">
-        Showing <strong className="text-white">{filtered.length}</strong> of{" "}
-        {allCars.length} vehicles
+      <div className="mt-6 flex flex-wrap items-center gap-3 text-xs text-[#A6A8B0]">
+        <span>
+          <strong className="text-[#D4FF24]">{availableCount}</strong> Available
+        </span>
+        {bookedCount > 0 && (
+          <>
+            <span>·</span>
+            <span>
+              <strong className="text-neutral-200">{bookedCount}</strong> Booked
+              {days > 0 ? " for selected dates" : " today"}
+            </span>
+          </>
+        )}
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-neutral-900/50 px-6 py-16 text-center">
-          <CarFront className="h-10 w-10 text-neutral-600" />
+      {withStatus.length === 0 ? (
+        <div className="mt-8 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#262932] bg-[#15171D] px-6 py-16 text-center">
+          <CarFront className="h-10 w-10 text-[#262932]" />
           <h2 className="mt-3 text-base font-semibold text-white">
             No matching cars found
           </h2>
-          <p className="mt-1 text-sm text-neutral-400">
+          <p className="mt-1 text-sm text-[#A6A8B0]">
             Try changing seating capacity, transmission, fuel, or selected
             dates.
           </p>
         </div>
       ) : (
         <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((car) => (
-            <CarCard key={car.id} car={car} queryString={queryString} />
+          {withStatus.map(({ car, state }) => (
+            <CarCard
+              key={car.id}
+              car={car}
+              queryString={queryString}
+              availabilityState={state}
+            />
           ))}
         </div>
       )}
