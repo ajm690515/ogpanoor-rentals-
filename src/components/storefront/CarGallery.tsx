@@ -12,9 +12,9 @@ export function CarGallery({ car }: { car: Car }) {
 
   if (images.length === 0) {
     return (
-      <div className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-3xl border border-white/10 bg-gradient-to-br from-[#0F172A] via-[#0A0D14] to-[#030407] text-neutral-500">
-        <CarFront className="h-14 w-14 text-[#1558C9]/65" />
-        <p className="text-xs font-medium text-neutral-400">
+      <div className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-2xl border border-[#262932] bg-[#15171D] text-[#A6A8B0]">
+        <CarFront className="h-14 w-14 text-[#262932]" />
+        <p className="text-xs font-medium">
           Real vehicle photos awaiting admin upload
         </p>
       </div>
@@ -49,7 +49,7 @@ export function CarGallery({ car }: { car: Car }) {
   return (
     <div className="space-y-3">
       <div
-        className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#05070C] shadow-2xl"
+        className="relative overflow-hidden rounded-2xl border border-[#262932] bg-[#08090C]"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
@@ -66,7 +66,7 @@ export function CarGallery({ car }: { car: Car }) {
               type="button"
               onClick={prev}
               aria-label="Previous photo"
-              className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-[#030407]/70 text-white backdrop-blur-sm transition hover:border-[#1558C9] hover:bg-[#1558C9]"
+              className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg border border-[#262932] bg-[#08090C]/80 text-white backdrop-blur-sm transition hover:border-[#FF5A1F] hover:bg-[#FF5A1F]"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -74,18 +74,18 @@ export function CarGallery({ car }: { car: Car }) {
               type="button"
               onClick={next}
               aria-label="Next photo"
-              className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-[#030407]/70 text-white backdrop-blur-sm transition hover:border-[#1558C9] hover:bg-[#1558C9]"
+              className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg border border-[#262932] bg-[#08090C]/80 text-white backdrop-blur-sm transition hover:border-[#FF5A1F] hover:bg-[#FF5A1F]"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
 
-            <span className="absolute bottom-3 left-3 rounded-full bg-[#030407]/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+            <span className="absolute bottom-3 left-3 rounded-md border border-[#262932] bg-[#08090C]/85 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
               {selectedIndex + 1} / {images.length}
             </span>
           </>
         )}
 
-        <span className="absolute bottom-3 right-3 rounded-lg border border-white/15 bg-[#030407]/85 px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wider text-[#D4FF24] backdrop-blur-sm">
+        <span className="absolute bottom-3 right-3 rounded-md border border-[#262932] bg-[#08090C]/90 px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wider text-white backdrop-blur-sm">
           {car.plateNumber}
         </span>
       </div>
@@ -98,10 +98,10 @@ export function CarGallery({ car }: { car: Car }) {
               type="button"
               onClick={() => setSelectedIndex(index)}
               className={cn(
-                "overflow-hidden rounded-xl border-2 bg-[#05070C] transition",
+                "overflow-hidden rounded-lg border-2 bg-[#08090C] transition",
                 index === selectedIndex
-                  ? "border-[#1558C9] ring-2 ring-[#1558C9]/30"
-                  : "border-white/10 opacity-65 hover:opacity-100"
+                  ? "border-[#FF5A1F]"
+                  : "border-[#262932] opacity-65 hover:opacity-100"
               )}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}

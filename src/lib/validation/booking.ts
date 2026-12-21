@@ -36,6 +36,9 @@ export const guestBookingSchema = z
       .string()
       .trim()
       .regex(isoDateRegex, "Select a valid return date."),
+    rentalType: z
+      .enum(["without_driver", "with_driver"])
+      .default("without_driver"),
     fullName: z
       .string()
       .trim()

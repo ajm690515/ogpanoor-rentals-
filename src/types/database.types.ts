@@ -182,6 +182,7 @@ export type Database = {
             | "rejected"
             | "cancelled";
           payment_status: "unpaid" | "partially_paid" | "paid" | "refunded";
+          rental_type: "with_driver" | "without_driver";
           pickup_location: string | null;
           customer_notes: string | null;
           admin_notes: string | null;
@@ -210,6 +211,7 @@ export type Database = {
             | "rejected"
             | "cancelled";
           payment_status?: "unpaid" | "partially_paid" | "paid" | "refunded";
+          rental_type?: "with_driver" | "without_driver";
           pickup_location?: string | null;
           customer_notes?: string | null;
           admin_notes?: string | null;

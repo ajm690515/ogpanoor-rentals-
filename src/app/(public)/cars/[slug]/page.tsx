@@ -86,9 +86,9 @@ export default async function CarDetailPage({
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
       <Link
         href="/cars"
-        className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-neutral-400 transition hover:text-white"
+        className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-[#A6A8B0] transition hover:text-white"
       >
-        <ArrowLeft className="h-4 w-4 text-[#1558C9]" />
+        <ArrowLeft className="h-4 w-4 text-[#FF5A1F]" />
         Back to fleet
       </Link>
 
@@ -97,10 +97,10 @@ export default async function CarDetailPage({
           <CarGallery car={car} />
 
           {/* Main Info */}
-          <div className="rounded-3xl border border-white/10 bg-[#0A0D14] p-6 sm:p-8">
+          <div className="rounded-2xl border border-[#262932] bg-[#15171D] p-6 sm:p-8">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#A6A8B0]">
                   {car.brand} · {car.model}
                 </p>
                 <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
@@ -109,36 +109,36 @@ export default async function CarDetailPage({
               </div>
 
               {isAvailable ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D4FF24]/40 bg-[#D4FF24]/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#D4FF24]">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#D4FF24]/30 bg-[#D4FF24]/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#D4FF24]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#D4FF24]" />
                   Available
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-950/60 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/35 bg-amber-950/50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
                   Maintenance
                 </span>
               )}
             </div>
 
             {car.description && (
-              <p className="mt-4 text-sm leading-relaxed text-neutral-300 sm:text-base">
+              <p className="mt-4 text-sm leading-relaxed text-[#A6A8B0] sm:text-base">
                 {car.description}
               </p>
             )}
 
             {/* Pricing & KM Highlight Row */}
             <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl border border-[#1558C9]/50 bg-[#1558C9]/15 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-200">
+              <div className="rounded-xl border border-[#FF5A1F]/40 bg-[#FF5A1F]/10 p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#FF5A1F]">
                   Daily Rental
                 </p>
                 <p className="tabular-nums mt-1 text-2xl font-extrabold text-white">
                   {formatINR(car.dailyRate)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-[#030407] p-4">
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                  <Route className="h-3.5 w-3.5 text-[#D4FF24]" />
+              <div className="rounded-xl border border-[#262932] bg-[#08090C] p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#A6A8B0]">
+                  <Route className="h-3.5 w-3.5 text-[#FF5A1F]" />
                   Included Distance
                 </p>
                 <p className="mt-1 text-lg font-bold text-white">
@@ -147,8 +147,8 @@ export default async function CarDetailPage({
                     : "Confirm with desk"}
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-[#030407] p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+              <div className="rounded-xl border border-[#262932] bg-[#08090C] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A6A8B0]">
                   Extra Distance
                 </p>
                 <p className="mt-1 text-lg font-bold text-white">
@@ -166,10 +166,10 @@ export default async function CarDetailPage({
                 return (
                   <div
                     key={spec.label}
-                    className="rounded-xl border border-white/5 bg-[#030407] p-3.5"
+                    className="rounded-lg border border-[#262932] bg-[#08090C] p-3.5"
                   >
-                    <div className="flex items-center gap-1.5 text-xs text-neutral-400">
-                      <Icon className="h-3.5 w-3.5 text-[#1558C9]" />
+                    <div className="flex items-center gap-1.5 text-xs text-[#A6A8B0]">
+                      <Icon className="h-3.5 w-3.5 text-[#FF5A1F]" />
                       {spec.label}
                     </div>
                     <p className="mt-1 text-sm font-semibold text-white">
@@ -181,20 +181,20 @@ export default async function CarDetailPage({
             </div>
 
             {car.features.length > 0 && (
-              <div className="mt-8 border-t border-white/10 pt-6">
-                <h2 className="text-base font-semibold text-white">
+              <div className="mt-8 border-t border-[#262932] pt-6">
+                <h2 className="text-base font-bold text-white">
                   Included Features
                 </h2>
                 <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
                   {car.features.map((feature) => (
                     <li
                       key={feature}
-                      className="flex items-center gap-2 text-sm text-neutral-300"
+                      className="flex items-center gap-2 text-sm text-[#A6A8B0]"
                     >
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#D4FF24]/15 text-[#D4FF24]">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#D4FF24]/15 text-[#D4FF24]">
                         <Check className="h-3.5 w-3.5" />
                       </span>
-                      {feature}
+                      <span className="text-white">{feature}</span>
                     </li>
                   ))}
                 </ul>
@@ -203,15 +203,15 @@ export default async function CarDetailPage({
           </div>
 
           {/* Rental Conditions (desktop column) */}
-          <div className="hidden rounded-3xl border border-white/10 bg-[#0A0D14] p-6 sm:p-8 lg:block">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-              <FileCheck2 className="h-4 w-4 text-[#1558C9]" />
+          <div className="hidden rounded-2xl border border-[#262932] bg-[#15171D] p-6 sm:p-8 lg:block">
+            <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <FileCheck2 className="h-4 w-4 text-[#FF5A1F]" />
               Rental Conditions
             </h2>
-            <ul className="mt-4 space-y-2.5 text-sm text-neutral-300">
+            <ul className="mt-4 space-y-2.5 text-sm text-[#A6A8B0]">
               {conditions.map((line) => (
                 <li key={line} className="flex items-start gap-2.5">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D4FF24]" />
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF5A1F]" />
                   <span>{line}</span>
                 </li>
               ))}
@@ -230,15 +230,15 @@ export default async function CarDetailPage({
           />
 
           {/* Rental Conditions (mobile flows right after calendar & booking form) */}
-          <div className="rounded-3xl border border-white/10 bg-[#0A0D14] p-6 lg:hidden">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-              <FileCheck2 className="h-4 w-4 text-[#1558C9]" />
+          <div className="rounded-2xl border border-[#262932] bg-[#15171D] p-6 lg:hidden">
+            <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <FileCheck2 className="h-4 w-4 text-[#FF5A1F]" />
               Rental Conditions
             </h2>
-            <ul className="mt-4 space-y-2.5 text-sm text-neutral-300">
+            <ul className="mt-4 space-y-2.5 text-sm text-[#A6A8B0]">
               {conditions.map((line) => (
                 <li key={line} className="flex items-start gap-2.5">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D4FF24]" />
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF5A1F]" />
                   <span>{line}</span>
                 </li>
               ))}

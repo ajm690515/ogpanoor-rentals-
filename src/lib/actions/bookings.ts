@@ -58,6 +58,7 @@ export async function submitGuestBookingRequest(
     carId: formData.get("carId"),
     pickupDate: formData.get("pickupDate"),
     returnDate: formData.get("returnDate"),
+    rentalType: formData.get("rentalType") ?? "without_driver",
     fullName: formData.get("fullName"),
     phone: formData.get("phone"),
     email: formData.get("email") ?? "",
@@ -263,6 +264,12 @@ export async function submitGuestBookingRequest(
   }
 
   // 6. Insert pending booking request (cash payment status stays 'unpaid')
+  const rentalTypeLabel =
+    input.rentalType === "with_driver" ? "With Driver" : "Without Driver";
+  const combinedCustomerNotes = input.customerNotes
+    ? `Rental Type: ${rentalTypeLabel} | ${input.customerNotes}`
+    : `Rental Type: ${rentalTypeLabel}`;
+
   const bookingRef = generateBookingRef();
   const { data: insertedBooking, error: bookingError } = await supabase
     .from("bookings")
@@ -279,8 +286,9 @@ export async function submitGuestBookingRequest(
       total_amount: totalAmount,
       booking_status: "pending",
       payment_status: "unpaid",
+      rental_type: input.rentalType,
       pickup_location: input.pickupLocation ?? null,
-      customer_notes: input.customerNotes ?? null,
+      customer_notes: combinedCustomerNotes,
     })
     .select("id")
     .single();

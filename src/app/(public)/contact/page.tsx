@@ -19,62 +19,62 @@ export default async function ContactPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#D4FF24]">
+      <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#FF5A1F]">
         Support &amp; Pickup Desk
       </p>
       <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
         Contact OGPANOOR RENTALS
       </h1>
-      <p className="mt-2 max-w-2xl text-sm text-neutral-400">
+      <p className="mt-2 max-w-2xl text-sm text-[#A6A8B0]">
         Reach our desk for pickup timings, long-trip bookings, or assistance.
       </p>
 
-      <div className="mt-8 grid gap-6 md:grid-cols-3">
-        <div className="rounded-2xl border border-white/10 bg-[#0A0D14] p-6">
-          <MapPin className="h-5 w-5 text-[#D4FF24]" />
-          <h2 className="mt-3 text-sm font-semibold text-white">
-            Pickup Office
-          </h2>
-          <p className="mt-1 text-sm text-neutral-400">
+      <div className="mt-8 grid gap-5 md:grid-cols-3">
+        <div className="rounded-xl border border-[#262932] bg-[#15171D] p-6">
+          <MapPin className="h-5 w-5 text-[#FF5A1F]" />
+          <h2 className="mt-3 text-sm font-bold text-white">Pickup Office</h2>
+          <p className="mt-1 text-sm text-[#A6A8B0]">
             {settings.businessLocation}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-[#0A0D14] p-6">
-          <Phone className="h-5 w-5 text-[#1558C9]" />
-          <h2 className="mt-3 text-sm font-semibold text-white">
+        <div className="rounded-xl border border-[#262932] bg-[#15171D] p-6">
+          <Phone className="h-5 w-5 text-[#FF5A1F]" />
+          <h2 className="mt-3 text-sm font-bold text-white">
             Phone / WhatsApp
           </h2>
-          <p className="mt-1 font-mono text-sm text-neutral-200">
+          <p className="mt-1 font-mono text-sm text-white">
             {settings.businessPhone}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-[#0A0D14] p-6">
-          <Clock className="h-5 w-5 text-[#1558C9]" />
-          <h2 className="mt-3 text-sm font-semibold text-white">Desk Hours</h2>
-          <p className="mt-1 text-sm text-neutral-400">
+        <div className="rounded-xl border border-[#262932] bg-[#15171D] p-6">
+          <Clock className="h-5 w-5 text-[#FF5A1F]" />
+          <h2 className="mt-3 text-sm font-bold text-white">Desk Hours</h2>
+          <p className="mt-1 text-sm text-[#A6A8B0]">
             {settings.businessHours}
           </p>
         </div>
       </div>
 
-      <div className="mt-10 rounded-2xl border border-white/10 bg-[#0A0D14] p-6 sm:p-8">
+      <div className="mt-10 rounded-2xl border border-[#262932] bg-[#15171D] p-6 sm:p-8">
         <div className="flex items-center gap-2.5">
-          <FileCheck2 className="h-5 w-5 text-[#1558C9]" />
-          <h2 className="text-xl font-bold text-white">Rental Conditions</h2>
+          <FileCheck2 className="h-5 w-5 text-[#FF5A1F]" />
+          <h2 className="text-xl font-extrabold text-white">
+            Rental Conditions
+          </h2>
         </div>
 
-        <ul className="mt-5 space-y-3 text-sm text-neutral-300">
+        <ul className="mt-5 space-y-3 text-sm text-[#A6A8B0]">
           {conditions.map((line) => (
             <li key={line} className="flex items-start gap-2.5">
-              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D4FF24]" />
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF5A1F]" />
               <span>{line}</span>
             </li>
           ))}
         </ul>
 
-        <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#030407] p-4 text-xs text-neutral-300">
+        <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-[#262932] bg-[#08090C] p-4 text-xs text-[#A6A8B0]">
           <Banknote className="mt-0.5 h-4 w-4 shrink-0 text-[#D4FF24]" />
           <p>
             Cash payments only upon confirmation or pickup. No online card

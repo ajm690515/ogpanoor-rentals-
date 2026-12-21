@@ -75,7 +75,7 @@ export default async function CarsPage({
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4FF24]">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#FF5A1F]">
             Live Fleet Catalog
           </p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-white sm:text-4xl">
@@ -96,10 +96,10 @@ export default async function CarsPage({
               key={tab.value}
               href={tab.href}
               className={cn(
-                "rounded-full px-4 py-2 text-xs font-semibold transition",
+                "rounded-lg px-4 py-2 text-xs font-bold transition-colors",
                 seats === tab.value
-                  ? "bg-[#1558C9] text-white shadow-[0_0_16px_rgba(21,88,201,0.4)]"
-                  : "border border-white/15 bg-[#0A0D14] text-neutral-300 hover:border-[#1558C9]/60 hover:text-white"
+                  ? "bg-[#FF5A1F] text-white"
+                  : "border border-[#262932] bg-[#15171D] text-[#A6A8B0] hover:border-[#FF5A1F] hover:text-white"
               )}
             >
               {tab.label}
@@ -119,7 +119,7 @@ export default async function CarsPage({
       </div>
 
       {pickup && returnDate && days > 0 && (
-        <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#D4FF24]/35 bg-[#D4FF24]/10 px-3.5 py-1.5 text-xs font-medium text-[#D4FF24]">
+        <div className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#D4FF24]/30 bg-[#D4FF24]/10 px-3.5 py-1.5 text-xs font-medium text-[#D4FF24]">
           <CalendarDays className="h-3.5 w-3.5" />
           Showing available cars for {formatDate(pickup)} →{" "}
           {formatDate(returnDate)} ({days} {days === 1 ? "day" : "days"})

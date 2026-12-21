@@ -65,6 +65,9 @@ export function RentalBookingCard({
       : addDays(initialPickup && initialPickup >= today ? initialPickup : addDays(today, 1), 2)
   );
 
+  const [rentalType, setRentalType] = useState<"without_driver" | "with_driver">(
+    "without_driver"
+  );
   const days = calculateRentalDays(pickup, returnDate);
   const rentalSubtotal = days > 0 ? days * car.dailyRate : 0;
   const conflicts = hasHalfOpenOverlap(pickup, returnDate, bookedRanges);
@@ -72,10 +75,10 @@ export function RentalBookingCard({
   const fieldError = (key: string) => state.fieldErrors?.[key];
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-[#0A0D14] p-6 shadow-2xl">
-      <div className="flex items-end justify-between border-b border-white/10 pb-4">
+    <div className="rounded-2xl border border-[#262932] bg-[#15171D] p-6">
+      <div className="flex items-end justify-between border-b border-[#262932] pb-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-[#D4FF24]">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FF5A1F]">
             Daily Rate
           </p>
           <p className="tabular-nums text-3xl font-bold text-white">
@@ -95,7 +98,7 @@ export function RentalBookingCard({
 
       {/* Upcoming confirmed booked ranges (zero PII) */}
       {bookedRanges.length > 0 && (
-        <div className="mt-4 rounded-xl border border-white/10 bg-[#030407] p-3">
+        <div className="mt-4 rounded-lg border border-[#262932] bg-[#08090C] p-3">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-300">
             <CalendarX2 className="h-3.5 w-3.5 text-rose-400" />
             Already Booked Dates
@@ -120,6 +123,7 @@ export function RentalBookingCard({
 
       <form action={formAction} className="mt-5 space-y-4">
         <input type="hidden" name="carId" value={car.id} />
+        <input type="hidden" name="rentalType" value={rentalType} />
 
         {/* Honeypot anti-spam field */}
         <input
@@ -141,10 +145,40 @@ export function RentalBookingCard({
           </div>
         )}
 
+        <div>
+          <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.16em] text-[#A6A8B0]">
+            Rental Type
+          </span>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setRentalType("without_driver")}
+              className={`min-h-[42px] rounded-lg border px-3 text-xs font-bold transition-colors ${
+                rentalType === "without_driver"
+                  ? "border-[#FF5A1F] bg-[#FF5A1F] text-white"
+                  : "border-[#262932] bg-[#08090C] text-[#A6A8B0] hover:border-[#FF5A1F]/60 hover:text-white"
+              }`}
+            >
+              Without Driver
+            </button>
+            <button
+              type="button"
+              onClick={() => setRentalType("with_driver")}
+              className={`min-h-[42px] rounded-lg border px-3 text-xs font-bold transition-colors ${
+                rentalType === "with_driver"
+                  ? "border-[#FF5A1F] bg-[#FF5A1F] text-white"
+                  : "border-[#262932] bg-[#08090C] text-[#A6A8B0] hover:border-[#FF5A1F]/60 hover:text-white"
+              }`}
+            >
+              With Driver
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-neutral-400">
-              <CalendarDays className="h-3.5 w-3.5 text-[#1558C9]" />
+            <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-[#A6A8B0]">
+              <CalendarDays className="h-3.5 w-3.5 text-[#FF5A1F]" />
               Pickup *
             </span>
             <input
@@ -160,13 +194,13 @@ export function RentalBookingCard({
                   setReturnDate(addDays(next, 1));
                 }
               }}
-              className="h-11 rounded-xl border border-white/15 bg-[#030407] px-2.5 text-sm text-white outline-none focus:border-[#1558C9]"
+              className="h-11 rounded-lg border border-[#262932] bg-[#08090C] px-2.5 text-sm text-white outline-none focus:border-[#FF5A1F]"
             />
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-neutral-400">
-              <CalendarDays className="h-3.5 w-3.5 text-[#1558C9]" />
+            <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-[#A6A8B0]">
+              <CalendarDays className="h-3.5 w-3.5 text-[#FF5A1F]" />
               Return *
             </span>
             <input
@@ -176,7 +210,7 @@ export function RentalBookingCard({
               value={returnDate}
               required
               onChange={(e) => setReturnDate(e.target.value)}
-              className="h-11 rounded-xl border border-white/15 bg-[#030407] px-2.5 text-sm text-white outline-none focus:border-[#1558C9]"
+              className="h-11 rounded-lg border border-[#262932] bg-[#08090C] px-2.5 text-sm text-white outline-none focus:border-[#FF5A1F]"
             />
           </label>
         </div>
@@ -189,8 +223,8 @@ export function RentalBookingCard({
           </p>
         )}
 
-        <div className="space-y-2 rounded-xl border border-white/10 bg-[#030407] p-3.5 text-sm">
-          <div className="flex items-center justify-between text-neutral-400">
+        <div className="space-y-2 rounded-lg border border-[#262932] bg-[#08090C] p-3.5 text-sm">
+          <div className="flex items-center justify-between text-[#A6A8B0]">
             <span>
               {formatINR(car.dailyRate)} × {days} {days === 1 ? "day" : "days"}
             </span>
@@ -198,7 +232,7 @@ export function RentalBookingCard({
               {formatINR(rentalSubtotal)}
             </span>
           </div>
-          <div className="flex items-center justify-between border-t border-white/10 pt-2 font-bold text-white">
+          <div className="flex items-center justify-between border-t border-[#262932] pt-2 font-extrabold text-white">
             <span>Est. Rental Total</span>
             <span className="tabular-nums text-[#D4FF24]">
               {formatINR(rentalSubtotal)}
@@ -207,13 +241,13 @@ export function RentalBookingCard({
         </div>
 
         {isAvailableForBooking && (
-          <div className="space-y-3 border-t border-white/10 pt-4">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#D4FF24]">
+          <div className="space-y-3 border-t border-[#262932] pt-4">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#FF5A1F]">
               Guest Details (No Login Needed)
             </p>
 
             <label className="block">
-              <span className="text-[11px] font-medium text-neutral-300">
+              <span className="text-[11px] font-medium text-[#A6A8B0]">
                 Full Name *
               </span>
               <input
@@ -221,7 +255,7 @@ export function RentalBookingCard({
                 name="fullName"
                 required
                 placeholder="Your full name"
-                className="mt-1 h-11 w-full rounded-xl border border-white/15 bg-[#030407] px-3 text-sm text-white placeholder-neutral-500 outline-none focus:border-[#1558C9]"
+                className="mt-1 h-11 w-full rounded-lg border border-[#262932] bg-[#08090C] px-3 text-sm text-white placeholder-[#A6A8B0]/50 outline-none focus:border-[#FF5A1F]"
               />
               {fieldError("fullName") && (
                 <p className="mt-1 text-xs text-rose-400">
@@ -239,7 +273,7 @@ export function RentalBookingCard({
                 name="phone"
                 required
                 placeholder="+91 98XXXXXXXX"
-                className="mt-1 h-11 w-full rounded-xl border border-white/15 bg-[#030407] px-3 text-sm text-white placeholder-neutral-500 outline-none focus:border-[#1558C9]"
+                className="mt-1 h-11 w-full rounded-lg border border-[#262932] bg-[#08090C] px-3 text-sm text-white placeholder-[#A6A8B0]/50 outline-none focus:border-[#FF5A1F]"
               />
               {fieldError("phone") && (
                 <p className="mt-1 text-xs text-rose-400">
@@ -256,7 +290,7 @@ export function RentalBookingCard({
                 type="email"
                 name="email"
                 placeholder="you@example.com"
-                className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#030407] px-3 text-sm text-white placeholder-neutral-500 outline-none focus:border-[#1558C9]"
+                className="mt-1 h-10 w-full rounded-lg border border-[#262932] bg-[#08090C] px-3 text-sm text-white placeholder-[#A6A8B0]/50 outline-none focus:border-[#FF5A1F]"
               />
               {fieldError("email") && (
                 <p className="mt-1 text-xs text-rose-400">
@@ -273,16 +307,16 @@ export function RentalBookingCard({
                 type="text"
                 name="licenseNumber"
                 placeholder="KL58 20200012345"
-                className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#030407] px-3 font-mono text-xs uppercase text-white placeholder-neutral-500 outline-none focus:border-[#1558C9]"
+                className="mt-1 h-10 w-full rounded-lg border border-[#262932] bg-[#08090C] px-3 font-mono text-xs uppercase text-white placeholder-[#A6A8B0]/50 outline-none focus:border-[#FF5A1F]"
               />
             </label>
 
-            <label className="block rounded-xl border border-dashed border-white/20 bg-[#030407] p-3">
-              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-200">
-                <Upload className="h-3.5 w-3.5 text-[#D4FF24]" />
+            <label className="block rounded-lg border border-dashed border-[#262932] bg-[#08090C] p-3">
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
+                <Upload className="h-3.5 w-3.5 text-[#FF5A1F]" />
                 Upload Driving License (Optional)
               </span>
-              <span className="mt-0.5 block text-[10px] text-neutral-500">
+              <span className="mt-0.5 block text-[10px] text-[#A6A8B0]">
                 JPG, PNG, WebP, or PDF (max 5 MB). Stored privately for admin
                 review only.
               </span>
@@ -290,7 +324,7 @@ export function RentalBookingCard({
                 type="file"
                 name="licenseFile"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
-                className="mt-2 block w-full text-[11px] text-neutral-400 file:mr-2.5 file:rounded-lg file:border-0 file:bg-[#1558C9] file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-white"
+                className="mt-2 block w-full text-[11px] text-[#A6A8B0] file:mr-2.5 file:rounded-md file:border-0 file:bg-[#FF5A1F] file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-white"
               />
               {fieldError("licenseFile") && (
                 <p className="mt-1 text-xs text-rose-400">
@@ -307,7 +341,7 @@ export function RentalBookingCard({
                 type="text"
                 name="pickupLocation"
                 placeholder="e.g. Panoor Town Office"
-                className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#030407] px-3 text-sm text-white placeholder-neutral-500 outline-none focus:border-[#1558C9]"
+                className="mt-1 h-10 w-full rounded-lg border border-[#262932] bg-[#08090C] px-3 text-sm text-white placeholder-[#A6A8B0]/50 outline-none focus:border-[#FF5A1F]"
               />
             </label>
 
@@ -317,13 +351,13 @@ export function RentalBookingCard({
                 rows={2}
                 maxLength={500}
                 placeholder="Preferred pickup time or trip notes (optional)"
-                className="w-full rounded-xl border border-white/15 bg-[#030407] p-2.5 text-sm text-white placeholder-neutral-500 outline-none focus:border-[#1558C9]"
+                className="w-full rounded-lg border border-[#262932] bg-[#08090C] p-2.5 text-sm text-white placeholder-[#A6A8B0]/50 outline-none focus:border-[#FF5A1F]"
               />
             </label>
           </div>
         )}
 
-        <div className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#030407] p-3 text-xs text-neutral-300">
+        <div className="flex items-start gap-2.5 rounded-lg border border-[#262932] bg-[#08090C] p-3 text-xs text-[#A6A8B0]">
           <Banknote className="mt-0.5 h-4 w-4 shrink-0 text-[#D4FF24]" />
           <p>
             <strong className="text-white">Cash payment only.</strong> No online charge is taken. Our
@@ -334,7 +368,7 @@ export function RentalBookingCard({
         <button
           type="submit"
           disabled={!isLive || !isAvailableForBooking || conflicts || isPending}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1558C9] px-5 text-sm font-bold text-white shadow-[0_0_24px_rgba(21,88,201,0.45)] transition hover:bg-[#1C66E0] disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500 disabled:shadow-none"
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#FF5A1F] px-5 text-sm font-bold text-white transition-colors hover:bg-[#FF6E3A] disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500"
         >
           {isPending ? (
             <>

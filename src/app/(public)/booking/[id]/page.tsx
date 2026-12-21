@@ -40,15 +40,15 @@ export default async function DedicatedBookingPage({
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
       <Link
         href={`/cars/${car.slug}`}
-        className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-neutral-400 transition hover:text-white"
+        className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-[#A6A8B0] transition hover:text-white"
       >
-        <ArrowLeft className="h-4 w-4 text-[#1558C9]" />
+        <ArrowLeft className="h-4 w-4 text-[#FF5A1F]" />
         Back to {car.name} calendar
       </Link>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-5">
-          <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#0A0D14]">
+          <div className="overflow-hidden rounded-2xl border border-[#262932] bg-[#15171D]">
             {car.primaryImageUrl ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
@@ -60,28 +60,28 @@ export default async function DedicatedBookingPage({
               <CarVisual car={car} className="aspect-[16/10]" />
             )}
             <div className="p-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4FF24]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#FF5A1F]">
                 {car.model}
               </p>
-              <h1 className="mt-1 text-2xl font-bold text-white">{car.name}</h1>
-              <div className="mt-3 flex flex-wrap gap-3 text-xs text-neutral-300">
+              <h1 className="mt-1 text-2xl font-extrabold text-white">{car.name}</h1>
+              <div className="mt-3 flex flex-wrap gap-3 text-xs text-[#A6A8B0]">
                 <span className="inline-flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5 text-[#1558C9]" />
+                  <Users className="h-3.5 w-3.5 text-[#FF5A1F]" />
                   {car.seats} Seater
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <Settings2 className="h-3.5 w-3.5 text-[#1558C9]" />
+                  <Settings2 className="h-3.5 w-3.5 text-[#FF5A1F]" />
                   {car.transmission}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <Fuel className="h-3.5 w-3.5 text-[#1558C9]" />
+                  <Fuel className="h-3.5 w-3.5 text-[#FF5A1F]" />
                   {car.fuelType}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#0A0D14] p-4 text-xs text-neutral-400">
+          <div className="rounded-xl border border-[#262932] bg-[#15171D] p-4 text-xs text-[#A6A8B0]">
             No customer account or password needed. Your contact information is
             private and visible only to authorized administrators.
           </div>

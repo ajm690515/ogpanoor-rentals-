@@ -6,48 +6,48 @@ export async function Footer() {
   const settings = await getSiteSettings();
 
   return (
-    <footer className="mt-auto border-t border-white/10 bg-[#030407] text-neutral-300">
+    <footer className="mt-auto border-t border-[#262932] bg-[#08090C] text-[#A6A8B0]">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-4">
           <div className="md:col-span-2">
             <Link href="/" className="inline-flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#1558C9] to-[#0D3B8C] text-[#D4FF24] ring-1 ring-white/15">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF5A1F] text-white">
                 <CarFront className="h-5 w-5" />
               </span>
               <span className="flex flex-col leading-none">
-                <span className="text-sm font-extrabold tracking-[0.14em] text-white">
+                <span className="text-sm font-extrabold tracking-[0.16em] text-white">
                   OGPANOOR
                 </span>
-                <span className="text-[10px] font-semibold tracking-[0.28em] text-[#D4FF24]">
+                <span className="text-[10px] font-semibold tracking-[0.3em] text-[#FF5A1F]">
                   RENTALS
                 </span>
               </span>
             </Link>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-neutral-400">
-              Privately owned fleet of cleanly maintained 5-seater and 7-seater
-              vehicles. Real-time availability, transparent INR pricing, and no
-              customer login required.
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-[#A6A8B0]">
+              Private fleet of impeccably maintained 5-seater and 7-seater
+              vehicles. Real-time availability, transparent INR pricing, and
+              direct booking without account registration.
             </p>
-            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#D4FF24]/30 bg-[#D4FF24]/10 px-3.5 py-1.5 text-xs font-medium text-[#D4FF24]">
-              <Banknote className="h-3.5 w-3.5" />
-              Cash-only payments upon confirmation or pickup
+            <div className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#262932] bg-[#15171D] px-3.5 py-2 text-xs font-medium text-white">
+              <Banknote className="h-3.5 w-3.5 text-[#D4FF24]" />
+              Cash-only settlement on confirmation or pickup
             </div>
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-white">
+            <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-white">
               Explore
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
-                <Link href="/cars" className="text-neutral-400 transition hover:text-white">
+                <Link href="/cars" className="transition hover:text-white">
                   All Available Cars
                 </Link>
               </li>
               <li>
                 <Link
                   href="/cars?seats=5"
-                  className="text-neutral-400 transition hover:text-white"
+                  className="transition hover:text-white"
                 >
                   5 Seater Cars
                 </Link>
@@ -55,16 +55,13 @@ export async function Footer() {
               <li>
                 <Link
                   href="/cars?seats=7"
-                  className="text-neutral-400 transition hover:text-white"
+                  className="transition hover:text-white"
                 >
                   7 Seater Cars
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/contact"
-                  className="text-neutral-400 transition hover:text-white"
-                >
+                <Link href="/contact" className="transition hover:text-white">
                   Contact &amp; Conditions
                 </Link>
               </li>
@@ -72,31 +69,33 @@ export async function Footer() {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-white">
+            <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-white">
               Pickup Desk
             </h3>
-            <ul className="mt-4 space-y-3 text-sm text-neutral-400">
+            <ul className="mt-4 space-y-3 text-sm">
               <li className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#D4FF24]" />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5A1F]" />
                 <span>{settings.businessLocation}</span>
               </li>
               <li className="flex items-center gap-2.5">
-                <Phone className="h-4 w-4 shrink-0 text-[#D4FF24]" />
-                <span>{settings.businessPhone}</span>
+                <Phone className="h-4 w-4 shrink-0 text-[#FF5A1F]" />
+                <span className="font-mono text-white">
+                  {settings.businessPhone}
+                </span>
               </li>
               <li className="flex items-center gap-2.5">
-                <Clock className="h-4 w-4 shrink-0 text-[#D4FF24]" />
+                <Clock className="h-4 w-4 shrink-0 text-[#FF5A1F]" />
                 <span>{settings.businessHours}</span>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-neutral-500 sm:flex-row">
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[#262932] pt-6 text-xs text-[#A6A8B0]/80 sm:flex-row">
           <p>
             © {new Date().getFullYear()} OGPANOOR RENTALS. All rights reserved.
           </p>
-          <p className="text-neutral-600">Panoor, Kerala · Cash Payments Only</p>
+          <p>Panoor, Kerala · Cash Payments Only</p>
         </div>
       </div>
     </footer>

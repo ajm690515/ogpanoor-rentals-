@@ -18,41 +18,39 @@ function MiniCarGrid({
 }) {
   if (cars.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-white/15 bg-[#0A0D14]/60 px-5 py-8 text-center text-xs text-neutral-400">
+      <div className="rounded-xl border border-dashed border-[#262932] bg-[#15171D] px-5 py-8 text-center text-xs text-[#A6A8B0]">
         {emptyMessage}
       </div>
     );
   }
 
   return (
-    <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
       {cars.map((car) => (
         <Link
           key={car.id}
           href={`/cars/${car.slug}`}
-          className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0A0D14] shadow-lg transition hover:border-[#1558C9] active:scale-[0.99]"
+          className="group flex w-[80vw] max-w-[320px] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-[#262932] bg-[#15171D] transition-colors hover:border-[#FF5A1F] sm:w-auto sm:max-w-none"
         >
-          <div className="relative aspect-[16/10] overflow-hidden bg-[#05070C]">
+          <div className="relative aspect-[16/10] overflow-hidden bg-[#08090C]">
             {car.primaryImageUrl ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={car.primaryImageUrl}
                 alt={car.name}
                 loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
               />
             ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-neutral-500">
-                <CarFront className="h-9 w-9 text-[#1558C9]/55" />
-                <span className="text-[10px] text-neutral-400">
-                  Photo pending
-                </span>
+              <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-[#A6A8B0]">
+                <CarFront className="h-9 w-9 text-[#262932]" />
+                <span className="text-[10px]">Photo pending</span>
               </div>
             )}
-            <span className="absolute left-2.5 top-2.5 rounded-full border border-white/15 bg-[#030407]/80 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+            <span className="absolute left-2.5 top-2.5 rounded-md border border-[#262932] bg-[#08090C]/85 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
               {car.seats} Seater
             </span>
-            <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-[#D4FF24]/35 bg-[#030407]/80 px-2 py-0.5 text-[10px] font-bold text-[#D4FF24] backdrop-blur-sm">
+            <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border border-[#D4FF24]/30 bg-[#08090C]/85 px-2 py-0.5 text-[10px] font-bold uppercase text-[#D4FF24] backdrop-blur-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-[#D4FF24]" />
               Open
             </span>
@@ -60,18 +58,18 @@ function MiniCarGrid({
 
           <div className="flex items-center justify-between gap-2 p-3.5">
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold text-white group-hover:text-blue-300">
+              <h3 className="truncate text-sm font-bold text-white transition-colors group-hover:text-[#FF5A1F]">
                 {car.name}
               </h3>
-              <p className="truncate text-[11px] text-neutral-400">
+              <p className="truncate text-[11px] text-[#A6A8B0]">
                 {car.model}
               </p>
             </div>
             <div className="shrink-0 text-right">
-              <p className="tabular-nums text-base font-bold text-white">
+              <p className="tabular-nums text-base font-extrabold text-white">
                 {formatINR(car.dailyRate)}
               </p>
-              <p className="text-[10px] text-neutral-400">/day</p>
+              <p className="text-[10px] text-[#A6A8B0]">/day</p>
             </div>
           </div>
         </Link>
@@ -95,17 +93,17 @@ export function AvailabilityCarSections({
       icon: CheckCircle2,
       title: "Available Now",
       subtitle:
-        "Live fleet vehicles ready to book right now (excludes maintenance, inactive, and active bookings).",
+        "Ready to book immediately (excludes maintenance, inactive, and active bookings).",
       cars: availableNow,
       emptyMessage:
-        "No cars are immediately available right now. Check individual car calendars for upcoming open dates.",
+        "No cars are immediately available right now. Check individual calendars for upcoming dates.",
     },
     {
       id: "not-currently-rented",
       icon: KeyRound,
       title: "Not Currently Rented",
       subtitle:
-        "Active fleet cars that are not currently out on another confirmed booking.",
+        "Active fleet cars not currently out on another confirmed booking.",
       cars: notCurrentlyRented,
       emptyMessage: "All active fleet vehicles are currently rented out.",
     },
@@ -113,33 +111,33 @@ export function AvailabilityCarSections({
       id: "available-today",
       icon: CalendarCheck2,
       title: "Available Today",
-      subtitle: "Vehicles free for pickup today with no conflicting bookings.",
+      subtitle: "Vehicles open for pickup today with no conflicting bookings.",
       cars: availableToday,
       emptyMessage:
-        "All vehicles are booked for today. Tap any car to check tomorrow and future dates.",
+        "All vehicles are booked for today. Tap any car to check upcoming dates.",
     },
   ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-12 px-4 py-10 sm:px-6 sm:py-14">
+    <div className="mx-auto max-w-5xl space-y-12 px-4 py-12 sm:px-6 sm:py-16">
       {sections.map((sec) => {
         const Icon = sec.icon;
         return (
           <section key={sec.id} id={sec.id} className="space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-2 border-b border-white/10 pb-3">
+            <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#262932] pb-3.5">
               <div>
-                <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-white sm:text-2xl">
-                  <Icon className="h-5 w-5 text-[#D4FF24]" />
+                <h2 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                  <Icon className="h-5 w-5 text-[#FF5A1F]" />
                   {sec.title}
-                  <span className="rounded-full border border-[#D4FF24]/35 bg-[#D4FF24]/10 px-2.5 py-0.5 text-xs font-bold text-[#D4FF24]">
+                  <span className="rounded-md border border-[#D4FF24]/30 bg-[#D4FF24]/10 px-2 py-0.5 text-xs font-bold text-[#D4FF24]">
                     {sec.cars.length}
                   </span>
                 </h2>
-                <p className="mt-1 text-xs text-neutral-400">{sec.subtitle}</p>
+                <p className="mt-1 text-xs text-[#A6A8B0]">{sec.subtitle}</p>
               </div>
               <Link
                 href="/cars"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 transition hover:text-blue-300"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#FF5A1F] transition hover:text-[#FF6E3A]"
               >
                 All Cars
                 <ArrowRight className="h-3.5 w-3.5" />
