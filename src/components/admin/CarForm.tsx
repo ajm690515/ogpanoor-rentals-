@@ -309,6 +309,31 @@ export function CarForm({ car }: { car?: Car }) {
           )}
         </label>
 
+        <label className="block sm:col-span-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            With Driver Rate ₹ / KM (Separate Per-KM Flow)
+          </span>
+          <input
+            type="number"
+            name="withDriverRatePerKm"
+            min={0.5}
+            step="0.5"
+            placeholder="Leave blank to disable online With Driver booking for this car"
+            defaultValue={car?.withDriverRatePerKm ?? ""}
+            className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
+          />
+          <p className="mt-1 text-[11px] text-slate-500">
+            Used strictly when customers select <strong>With Driver</strong>{" "}
+            (Estimated Total = Estimated KM × this rate). Does not affect
+            Without Driver daily pricing.
+          </p>
+          {fieldError("withDriverRatePerKm") && (
+            <p className="mt-1 text-xs text-rose-600">
+              {fieldError("withDriverRatePerKm")}
+            </p>
+          )}
+        </label>
+
         <label className="block">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
             Fleet Status *

@@ -29,6 +29,7 @@ import {
   PaymentStatusBadge,
 } from "@/components/ui/StatusBadge";
 import { BookingStatusControls } from "@/components/admin/BookingStatusControls";
+import { AdvanceVerificationControls } from "@/components/admin/AdvanceVerificationControls";
 import { BookingInspectionPanel } from "@/components/admin/BookingInspectionPanel";
 import { EditBookingForm } from "@/components/admin/EditBookingForm";
 import { RecordPaymentForm } from "@/components/admin/RecordPaymentForm";
@@ -146,11 +147,24 @@ export default async function AdminBookingDetailPage({
                 </dd>
               </div>
               <div className="rounded-xl bg-slate-50 p-3.5">
-                <dt className="text-xs text-slate-500">Duration × Rate</dt>
+                <dt className="text-xs text-slate-500">
+                  {booking.pricingModel === "per_km"
+                    ? "Estimated KM × Rate"
+                    : "Duration × Rate"}
+                </dt>
                 <dd className="tabular-nums mt-0.5 font-semibold text-slate-900">
-                  {booking.totalDays}{" "}
-                  {booking.totalDays === 1 ? "day" : "days"} ×{" "}
-                  {formatINR(booking.dailyRateSnapshot)}
+                  {booking.pricingModel === "per_km" ? (
+                    <>
+                      {booking.estimatedKm ?? 0} KM ×{" "}
+                      {formatINR(booking.perKmRateSnapshot ?? 0)} / KM
+                    </>
+                  ) : (
+                    <>
+                      {booking.totalDays}{" "}
+                      {booking.totalDays === 1 ? "day" : "days"} ×{" "}
+                      {formatINR(booking.dailyRateSnapshot)}
+                    </>
+                  )}
                 </dd>
               </div>
               <div className="rounded-xl bg-slate-50 p-3.5">
@@ -159,19 +173,33 @@ export default async function AdminBookingDetailPage({
                   {booking.pickupLocation || "Panoor Office"}
                 </dd>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3.5 sm:col-span-2">
-                <dt className="text-xs text-slate-500">Rental Type</dt>
-                <dd className="mt-0.5 inline-flex items-center rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
-                  {booking.rentalType === "with_driver"
-                    ? "With Driver"
-                    : "Without Driver (Self Drive)"}
-                </dd>
+              <div className="rounded-xl bg-slate-50 p-3.5 sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <dt className="text-xs text-slate-500">Rental Type</dt>
+                  <dd className="mt-0.5 inline-flex items-center rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
+                    {booking.rentalType === "with_driver"
+                      ? "With Driver"
+                      : "Without Driver (Self Drive)"}
+                  </dd>
+                </div>
+                <div className="text-right">
+                  <dt className="text-xs text-slate-500">Pricing Model</dt>
+                  <dd className="mt-0.5 text-xs font-bold uppercase tracking-wide text-amber-700">
+                    {booking.pricingModel === "per_km"
+                      ? "Per Kilometre"
+                      : "Daily Rate"}
+                  </dd>
+                </div>
               </div>
             </dl>
 
             <div className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm">
               <div className="flex justify-between text-slate-600">
-                <span>Base rental amount</span>
+                <span>
+                  {booking.pricingModel === "per_km"
+                    ? "Estimated rental total"
+                    : "Base rental amount"}
+                </span>
                 <span className="tabular-nums font-medium text-slate-900">
                   {formatINR(booking.baseAmount)}
                 </span>
@@ -183,12 +211,84 @@ export default async function AdminBookingDetailPage({
                 </span>
               </div>
               <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-bold text-slate-900">
-                <span>Total Due (Cash)</span>
+                <span>
+                  {booking.pricingModel === "per_km"
+                    ? "Estimated Total"
+                    : "Total Due (Cash)"}
+                </span>
                 <span className="tabular-nums">
                   {formatINR(booking.totalAmount)}
                 </span>
               </div>
             </div>
+
+            {booking.pricingModel === "per_km" && (
+              <div className="mt-5 space-y-3 rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    With Driver Advance Payment Verification
+                  </h3>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                      booking.advanceVerificationStatus === "verified"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : booking.advanceVerificationStatus === "rejected"
+                          ? "bg-rose-100 text-rose-800"
+                          : booking.advanceVerificationStatus ===
+                              "pending_verification"
+                            ? "bg-amber-200 text-amber-900"
+                            : "bg-slate-200 text-slate-700"
+                    }`}
+                  >
+                    {booking.advanceVerificationStatus.replace(/_/g, " ")}
+                  </span>
+                </div>
+
+                <dl className="grid gap-3 text-xs sm:grid-cols-3">
+                  <div className="rounded-lg bg-white p-2.5">
+                    <dt className="text-slate-500">Advance Required</dt>
+                    <dd className="tabular-nums mt-0.5 text-sm font-bold text-slate-900">
+                      {formatINR(booking.advanceRequiredAmount)}
+                    </dd>
+                  </div>
+                  <div className="rounded-lg bg-white p-2.5">
+                    <dt className="text-slate-500">Est. Remaining Balance</dt>
+                    <dd className="tabular-nums mt-0.5 text-sm font-bold text-slate-900">
+                      {formatINR(booking.estimatedRemainingBalance)}
+                    </dd>
+                  </div>
+                  <div className="rounded-lg bg-white p-2.5">
+                    <dt className="text-slate-500">UTR / Payment Ref</dt>
+                    <dd className="mt-0.5 font-mono font-semibold text-slate-900">
+                      {booking.advanceUtrNumber || "Not submitted"}
+                    </dd>
+                  </div>
+                </dl>
+
+                {booking.advanceProofSignedUrl ? (
+                  <a
+                    href={booking.advanceProofSignedUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-amber-400 hover:bg-amber-50"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-amber-600" />
+                    Open Private Payment Proof (5m link)
+                    <ExternalLink className="h-3 w-3 text-slate-400" />
+                  </a>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    No payment screenshot uploaded.
+                  </p>
+                )}
+
+                <AdvanceVerificationControls
+                  bookingId={booking.id}
+                  currentStatus={booking.advanceVerificationStatus}
+                  advanceAmount={booking.advanceRequiredAmount}
+                />
+              </div>
+            )}
 
             {booking.customerNotes && (
               <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">

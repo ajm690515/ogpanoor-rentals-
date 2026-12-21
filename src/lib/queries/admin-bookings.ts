@@ -1,5 +1,11 @@
 import "server-only";
-import type { BookingStatus, PaymentStatus } from "@/types/domain";
+import type {
+  AdvanceVerificationStatus,
+  BookingStatus,
+  PaymentStatus,
+  PricingModel,
+  RentalType,
+} from "@/types/domain";
 import { createClient } from "@/lib/supabase/server";
 import { getTodayIST } from "@/lib/utils/format";
 
@@ -34,7 +40,16 @@ export interface AdminBookingDetail extends AdminBookingListItem {
   dailyRateSnapshot: number;
   baseAmount: number;
   discountAmount: number;
-  rentalType: "with_driver" | "without_driver";
+  rentalType: RentalType;
+  pricingModel: PricingModel;
+  estimatedKm: number | null;
+  perKmRateSnapshot: number | null;
+  advanceRequiredAmount: number;
+  estimatedRemainingBalance: number;
+  advanceUtrNumber: string | null;
+  advanceProofSignedUrl: string | null;
+  advanceVerificationStatus: AdvanceVerificationStatus;
+  advanceVerifiedAt: string | null;
   pickupLocation: string | null;
   customerEmail: string | null;
   customerLicenseNumber: string | null;
@@ -179,6 +194,15 @@ export async function getAdminBookingById(
       booking_status,
       payment_status,
       rental_type,
+      pricing_model,
+      estimated_km,
+      per_km_rate_snapshot,
+      advance_required_amount,
+      estimated_remaining_balance,
+      advance_utr_number,
+      advance_proof_path,
+      advance_verification_status,
+      advance_verified_at,
       pickup_location,
       customer_notes,
       admin_notes,
@@ -207,13 +231,21 @@ export async function getAdminBookingById(
     license_doc_path: string | null;
   } | null;
 
-  // Generate short-lived (5 min) signed URL for private driving license
+  // Generate short-lived (5 min) signed URL for private driving license & payment proof
   let signedUrl: string | null = null;
   if (customer?.license_doc_path) {
     const { data: signed } = await supabase.storage
       .from("customer-documents")
       .createSignedUrl(customer.license_doc_path, 300);
     signedUrl = signed?.signedUrl ?? null;
+  }
+
+  let proofSignedUrl: string | null = null;
+  if (row.advance_proof_path) {
+    const { data: proofSigned } = await supabase.storage
+      .from("customer-documents")
+      .createSignedUrl(row.advance_proof_path, 300);
+    proofSignedUrl = proofSigned?.signedUrl ?? null;
   }
 
   return {
@@ -233,7 +265,7 @@ export async function getAdminBookingById(
     pickupDate: row.pickup_date,
     returnDate: row.return_date,
     totalDays: row.total_days,
-    dailyRateSnapshot: Number(row.daily_rate_snapshot),
+    dailyRateSnapshot: Number(row.daily_rate_snapshot ?? 0),
     baseAmount: Number(row.base_amount),
     discountAmount: Number(row.discount_amount),
     totalAmount: Number(row.total_amount),
@@ -241,6 +273,19 @@ export async function getAdminBookingById(
     paymentStatus: row.payment_status,
     rentalType:
       row.rental_type === "with_driver" ? "with_driver" : "without_driver",
+    pricingModel: row.pricing_model === "per_km" ? "per_km" : "daily_rate",
+    estimatedKm:
+      row.estimated_km !== null ? Number(row.estimated_km) : null,
+    perKmRateSnapshot:
+      row.per_km_rate_snapshot !== null
+        ? Number(row.per_km_rate_snapshot)
+        : null,
+    advanceRequiredAmount: Number(row.advance_required_amount ?? 0),
+    estimatedRemainingBalance: Number(row.estimated_remaining_balance ?? 0),
+    advanceUtrNumber: row.advance_utr_number ?? null,
+    advanceProofSignedUrl: proofSignedUrl,
+    advanceVerificationStatus: row.advance_verification_status,
+    advanceVerifiedAt: row.advance_verified_at ?? null,
     pickupLocation: row.pickup_location,
     customerNotes: row.customer_notes,
     adminNotes: row.admin_notes,

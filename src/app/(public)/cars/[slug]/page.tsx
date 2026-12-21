@@ -235,6 +235,14 @@ export default async function CarDetailPage({
             blockedRanges={blockedRanges}
             includedKmPerDay={includedKmPerDay}
             extraKmCharge={extraKmCharge}
+            withDriverConfig={{
+              ratePerKm: car.withDriverRatePerKm ?? null,
+              advanceType: settings.withDriverAdvanceType,
+              advanceValue: settings.withDriverAdvanceValue,
+              upiQrUrl: settings.withDriverUpiQrUrl,
+              upiInstructions: settings.withDriverUpiInstructions,
+              proofUploadEnabled: settings.withDriverProofUploadEnabled,
+            }}
             initialPickup={query.pickup}
             initialReturn={query.return}
           />

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { ArrowLeft, Fuel, Settings2, Users } from "lucide-react";
 import { getPublishedCarBySlug } from "@/lib/queries/cars";
 import { getCarBookedRanges } from "@/lib/queries/availability";
+import { getSiteSettings } from "@/lib/queries/settings";
 import { CarVisual } from "@/components/ui/CarVisual";
 import { RentalBookingCard } from "@/components/storefront/RentalBookingCard";
 
@@ -27,7 +28,10 @@ export default async function DedicatedBookingPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const { car, source } = await getPublishedCarBySlug(id);
+  const [{ car, source }, settings] = await Promise.all([
+    getPublishedCarBySlug(id),
+    getSiteSettings(),
+  ]);
 
   if (!car) {
     notFound();
@@ -92,6 +96,14 @@ export default async function DedicatedBookingPage({
             car={car}
             bookedRanges={bookedRanges}
             isLive={source === "live"}
+            withDriverConfig={{
+              ratePerKm: car.withDriverRatePerKm ?? null,
+              advanceType: settings.withDriverAdvanceType,
+              advanceValue: settings.withDriverAdvanceValue,
+              upiQrUrl: settings.withDriverUpiQrUrl,
+              upiInstructions: settings.withDriverUpiInstructions,
+              proofUploadEnabled: settings.withDriverProofUploadEnabled,
+            }}
             initialPickup={query.pickup}
             initialReturn={query.return}
           />

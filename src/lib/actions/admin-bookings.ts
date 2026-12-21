@@ -5,7 +5,8 @@ import { z } from "zod";
 import type { BookingStatus } from "@/types/domain";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { createClient } from "@/lib/supabase/server";
-import { calculateRentalDays } from "@/lib/utils/format";
+import { logAdminAction } from "@/lib/audit";
+import { calculateRentalDays, getTodayIST } from "@/lib/utils/format";
 import { rangesOverlapHalfOpen } from "@/lib/validation/booking";
 import {
   sendBookingSmsNotifications,
@@ -261,7 +262,7 @@ export async function editBookingDetails(
   const { data: current, error: fetchError } = await supabase
     .from("bookings")
     .select(
-      "id, car_id, pickup_date, return_date, daily_rate_snapshot, booking_status"
+      "id, car_id, pickup_date, return_date, daily_rate_snapshot, pricing_model, estimated_km, per_km_rate_snapshot, booking_status"
     )
     .eq("id", idCheck.data)
     .maybeSingle();
@@ -331,11 +332,22 @@ export async function editBookingDetails(
     return { error: "Return date must be after pickup date." };
   }
 
-  // Keep locked rate snapshot when staying on the same car; adopt new car's rate if switched
-  const dailyRateSnapshot = carChanged
-    ? Number(targetCar.daily_rate)
-    : Number(current.daily_rate_snapshot);
-  const baseAmount = Number((dailyRateSnapshot * totalDays).toFixed(2));
+  // Keep locked rate snapshot when staying on the same car; adopt new car's rate if switched.
+  // Preserve per_km pricing math for With Driver bookings!
+  const isPerKm = current.pricing_model === "per_km";
+  const dailyRateSnapshot = isPerKm
+    ? current.daily_rate_snapshot
+    : carChanged
+      ? Number(targetCar.daily_rate)
+      : Number(current.daily_rate_snapshot ?? targetCar.daily_rate);
+  const baseAmount = isPerKm
+    ? Number(
+        (
+          Number(current.estimated_km ?? 0) *
+          Number(current.per_km_rate_snapshot ?? 0)
+        ).toFixed(2)
+      )
+    : Number((Number(dailyRateSnapshot) * totalDays).toFixed(2));
   const discountAmount = Number(input.discountAmount.toFixed(2));
 
   if (discountAmount > baseAmount) {
@@ -436,4 +448,104 @@ export async function updateBookingDiscountAndNotes(
   revalidatePath(`/admin/bookings/${idCheck.data}`);
   revalidatePath("/admin/bookings");
   return { success: "Booking notes and total updated." };
+}
+
+/**
+ * Admin-only manual verification or rejection of a With Driver advance payment (UTR / proof).
+ * Customer uploads NEVER mark payment_status as paid. Only when admin verifies (and optionally
+ * records the advance in cash_payments) does payment_status update via the DB trigger.
+ */
+export async function verifyBookingAdvancePayment(
+  bookingId: string,
+  decision: "verified" | "rejected",
+  recordInLedger: boolean
+): Promise<BookingActionResult> {
+  const admin = await requireAdmin();
+
+  const idCheck = uuidSchema.safeParse(bookingId);
+  if (!idCheck.success || (decision !== "verified" && decision !== "rejected")) {
+    return { error: "Invalid advance verification request." };
+  }
+
+  const supabase = await createClient();
+
+  const { data: booking, error: fetchError } = await supabase
+    .from("bookings")
+    .select(
+      "id, booking_ref, advance_required_amount, advance_utr_number, advance_verification_status"
+    )
+    .eq("id", idCheck.data)
+    .maybeSingle();
+
+  if (fetchError || !booking) {
+    return { error: "Booking not found." };
+  }
+
+  const { error: updateError } = await supabase
+    .from("bookings")
+    .update({
+      advance_verification_status: decision,
+      advance_verified_by: admin.id,
+      advance_verified_at: new Date().toISOString(),
+    })
+    .eq("id", idCheck.data);
+
+  if (updateError) {
+    return { error: updateError.message };
+  }
+
+  // Optionally record the verified advance payment in the ledger (idempotent key avoids duplicates)
+  if (
+    decision === "verified" &&
+    recordInLedger &&
+    Number(booking.advance_required_amount) > 0
+  ) {
+    const idempotencyKey = `advance-verify-${booking.id}`;
+    const { error: payError } = await supabase.from("cash_payments").insert({
+      booking_id: booking.id,
+      amount: Number(booking.advance_required_amount),
+      payment_type: "advance",
+      receipt_number: booking.advance_utr_number || null,
+      paid_at: getTodayIST(),
+      notes: "Verified With Driver UPI advance payment",
+      recorded_by: admin.id,
+      idempotency_key: idempotencyKey,
+    });
+
+    if (payError && payError.code !== "23505") {
+      return {
+        error: `Verification saved, but failed to log payment ledger entry: ${payError.message}`,
+      };
+    }
+  }
+
+  await logAdminAction({
+    adminId: admin.id,
+    action:
+      decision === "verified"
+        ? "advance_payment_verified"
+        : "advance_payment_rejected",
+    entityType: "booking",
+    entityId: booking.id,
+    details: {
+      bookingRef: booking.booking_ref,
+      amount: Number(booking.advance_required_amount),
+      utr: booking.advance_utr_number,
+      recordedInLedger: decision === "verified" && recordInLedger,
+    },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/collections");
+  revalidatePath("/admin/payments");
+  revalidatePath("/admin/bookings");
+  revalidatePath(`/admin/bookings/${booking.id}`);
+  return {
+    success:
+      decision === "verified"
+        ? recordInLedger
+          ? "Advance payment verified and logged to payment ledger."
+          : "Advance payment marked as verified."
+        : "Advance payment proof rejected.",
+  };
 }

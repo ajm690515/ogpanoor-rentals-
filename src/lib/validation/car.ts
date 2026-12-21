@@ -99,6 +99,19 @@ export const carFormSchema = z.object({
       (v) => v === null || !Number.isNaN(v),
       "Enter a valid non-negative extra KM charge or leave blank."
     ),
+  withDriverRatePerKm: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => {
+      if (!v || v.length === 0) return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? n : Number.NaN;
+    })
+    .refine(
+      (v) => v === null || !Number.isNaN(v),
+      "Enter a positive per-KM rate for With Driver or leave blank."
+    ),
   status: z.enum(CAR_STATUSES),
   description: z.string().trim().max(2000, "Description is too long.").default(""),
   featuresText: z.string().trim().max(1000).default(""),

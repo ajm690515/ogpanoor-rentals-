@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Save } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, QrCode, Save } from "lucide-react";
 import {
   updateSiteSettings,
   type SettingsActionState,
@@ -65,14 +65,14 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
         </label>
       </section>
 
-      {/* Default Kilometre Pricing */}
+      {/* Default Kilometre Pricing (Without Driver Self Drive) */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-base font-semibold text-slate-900">
-          Default Kilometre Pricing (Optional Fallback)
+          Without Driver — Default Kilometre Pricing (Optional Fallback)
         </h2>
         <p className="mt-1 text-xs text-slate-500">
-          Used on car detail pages only when a specific car leaves its own KM
-          fields blank. Leave blank if you set pricing strictly per car.
+          Used on car detail pages only when a specific car leaves its own
+          self-drive KM fields blank.
         </p>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -105,6 +105,121 @@ export function SiteSettingsForm({ settings }: { settings: SiteSettings }) {
               className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-amber-500"
             />
           </label>
+        </div>
+      </section>
+
+      {/* With Driver — Advance Payment & Official UPI QR */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+        <div>
+          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+            <QrCode className="h-4 w-4 text-amber-600" />
+            With Driver — Advance Payment &amp; Official UPI QR
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Configure the advance payment rule and upload your real UPI QR code.
+            Customers can scan and submit their UTR/proof, which always requires
+            your manual verification before marking paid.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Advance Calculation Mode
+            </span>
+            <select
+              name="withDriverAdvanceType"
+              defaultValue={settings.withDriverAdvanceType}
+              className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-amber-500"
+            >
+              <option value="percentage">Percentage of Estimated Total (%)</option>
+              <option value="fixed">Fixed Advance Amount (₹ INR)</option>
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Advance Value (% or ₹)
+            </span>
+            <input
+              type="number"
+              name="withDriverAdvanceValue"
+              min={0}
+              step="1"
+              placeholder="e.g. 20 (for 20%) or 1000 (for ₹1000)"
+              defaultValue={settings.withDriverAdvanceValue ?? ""}
+              className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-amber-500"
+            />
+          </label>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-12 sm:items-start">
+          <div className="sm:col-span-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Current Official QR
+            </p>
+            {settings.withDriverUpiQrUrl ? (
+              <div className="mt-2 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={settings.withDriverUpiQrUrl}
+                  alt="Official UPI QR code"
+                  className="mx-auto max-h-44 w-auto rounded-lg bg-white p-1"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-rose-700">
+                  <input
+                    type="checkbox"
+                    name="removeUpiQr"
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-rose-600"
+                  />
+                  Remove QR image
+                </label>
+              </div>
+            ) : (
+              <div className="mt-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                No official UPI QR uploaded yet.
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-4 sm:col-span-8">
+            <label className="block">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Upload / Replace Official UPI QR (JPG, PNG, WebP · max 2 MB)
+              </span>
+              <input
+                type="file"
+                name="upiQrFile"
+                accept="image/jpeg,image/png,image/webp"
+                className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-800"
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                UPI Payment Instructions
+              </span>
+              <textarea
+                name="withDriverUpiInstructions"
+                rows={3}
+                maxLength={1000}
+                placeholder="e.g. Scan with GPay / PhonePe / Paytm, pay the advance amount shown, and enter the 12-digit UTR number below."
+                defaultValue={settings.withDriverUpiInstructions}
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-amber-500"
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-slate-800">
+              <input
+                type="checkbox"
+                name="withDriverProofUploadEnabled"
+                defaultChecked={settings.withDriverProofUploadEnabled}
+                className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+              />
+              Allow customers to upload payment proof screenshots (stored
+              privately for admin verification only)
+            </label>
+          </div>
         </div>
       </section>
 

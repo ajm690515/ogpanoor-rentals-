@@ -14,6 +14,13 @@ export type BookingStatus =
 
 /** Payment lifecycle — derived from cash_payments ledger starting in Phase 6 */
 export type PaymentStatus = "unpaid" | "partially_paid" | "paid" | "refunded";
+export type RentalType = "with_driver" | "without_driver";
+export type PricingModel = "daily_rate" | "per_km";
+export type AdvanceVerificationStatus =
+  | "not_submitted"
+  | "pending_verification"
+  | "verified"
+  | "rejected";
 
 export interface CarImageItem {
   id: string;
@@ -41,6 +48,7 @@ export interface Car {
   securityDeposit: number;
   includedKmPerDay?: number | null;
   extraKmCharge?: number | null;
+  withDriverRatePerKm?: number | null;
   status: CarStatus;
   description: string;
   features: string[];

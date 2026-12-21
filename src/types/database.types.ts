@@ -54,6 +54,7 @@ export type Database = {
           security_deposit: number;
           included_km_per_day: number | null;
           extra_km_charge: number | null;
+          with_driver_rate_per_km: number | null;
           current_odometer: number | null;
           next_service_date: string | null;
           next_service_odometer: number | null;
@@ -85,6 +86,7 @@ export type Database = {
           security_deposit?: number;
           included_km_per_day?: number | null;
           extra_km_charge?: number | null;
+          with_driver_rate_per_km?: number | null;
           current_odometer?: number | null;
           next_service_date?: string | null;
           next_service_odometer?: number | null;
@@ -170,7 +172,7 @@ export type Database = {
           pickup_date: string;
           return_date: string;
           total_days: number;
-          daily_rate_snapshot: number;
+          daily_rate_snapshot: number | null;
           base_amount: number;
           discount_amount: number;
           total_amount: number;
@@ -183,6 +185,20 @@ export type Database = {
             | "cancelled";
           payment_status: "unpaid" | "partially_paid" | "paid" | "refunded";
           rental_type: "with_driver" | "without_driver";
+          pricing_model: "daily_rate" | "per_km";
+          estimated_km: number | null;
+          per_km_rate_snapshot: number | null;
+          advance_required_amount: number;
+          estimated_remaining_balance: number;
+          advance_utr_number: string | null;
+          advance_proof_path: string | null;
+          advance_verification_status:
+            | "not_submitted"
+            | "pending_verification"
+            | "verified"
+            | "rejected";
+          advance_verified_by: string | null;
+          advance_verified_at: string | null;
           pickup_location: string | null;
           customer_notes: string | null;
           admin_notes: string | null;
@@ -199,7 +215,7 @@ export type Database = {
           pickup_date: string;
           return_date: string;
           total_days: number;
-          daily_rate_snapshot: number;
+          daily_rate_snapshot?: number | null;
           base_amount: number;
           discount_amount?: number;
           total_amount: number;
@@ -212,6 +228,20 @@ export type Database = {
             | "cancelled";
           payment_status?: "unpaid" | "partially_paid" | "paid" | "refunded";
           rental_type?: "with_driver" | "without_driver";
+          pricing_model?: "daily_rate" | "per_km";
+          estimated_km?: number | null;
+          per_km_rate_snapshot?: number | null;
+          advance_required_amount?: number;
+          estimated_remaining_balance?: number;
+          advance_utr_number?: string | null;
+          advance_proof_path?: string | null;
+          advance_verification_status?:
+            | "not_submitted"
+            | "pending_verification"
+            | "verified"
+            | "rejected";
+          advance_verified_by?: string | null;
+          advance_verified_at?: string | null;
           pickup_location?: string | null;
           customer_notes?: string | null;
           admin_notes?: string | null;
@@ -423,6 +453,11 @@ export type Database = {
           pending_blocks_dates: boolean;
           default_included_km_per_day: number | null;
           default_extra_km_charge: number | null;
+          with_driver_advance_type: "fixed" | "percentage";
+          with_driver_advance_value: number | null;
+          with_driver_upi_qr_path: string | null;
+          with_driver_upi_instructions: string;
+          with_driver_proof_upload_enabled: boolean;
           rental_conditions: string;
           business_phone: string;
           business_location: string;
@@ -434,6 +469,11 @@ export type Database = {
           pending_blocks_dates?: boolean;
           default_included_km_per_day?: number | null;
           default_extra_km_charge?: number | null;
+          with_driver_advance_type?: "fixed" | "percentage";
+          with_driver_advance_value?: number | null;
+          with_driver_upi_qr_path?: string | null;
+          with_driver_upi_instructions?: string;
+          with_driver_proof_upload_enabled?: boolean;
           rental_conditions?: string;
           business_phone?: string;
           business_location?: string;

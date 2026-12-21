@@ -52,6 +52,10 @@ function mapCarRow(row: CarRow, imageRows: CarImageRow[] = []): Car {
       row.included_km_per_day !== null ? Number(row.included_km_per_day) : null,
     extraKmCharge:
       row.extra_km_charge !== null ? Number(row.extra_km_charge) : null,
+    withDriverRatePerKm:
+      row.with_driver_rate_per_km !== null
+        ? Number(row.with_driver_rate_per_km)
+        : null,
     status: row.status,
     description: row.description,
     features: row.features ?? [],

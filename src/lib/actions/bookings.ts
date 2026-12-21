@@ -8,6 +8,7 @@ import type { Database } from "@/types/database.types";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { calculateRentalDays } from "@/lib/utils/format";
+import { computeWithDriverAdvance } from "@/lib/utils/advance";
 import { sendBookingSmsNotifications } from "@/lib/sms/send";
 import {
   ALLOWED_LICENSE_MIME_TYPES,
@@ -60,6 +61,8 @@ export async function submitGuestBookingRequest(
     pickupDate: formData.get("pickupDate"),
     returnDate: formData.get("returnDate"),
     rentalType: formData.get("rentalType") ?? "",
+    estimatedKm: formData.get("estimatedKm") ?? "",
+    advanceUtrNumber: formData.get("advanceUtrNumber") ?? "",
     fullName: formData.get("fullName"),
     phone: formData.get("phone"),
     email: formData.get("email") ?? "",
@@ -122,7 +125,7 @@ export async function submitGuestBookingRequest(
   // 1. Verify car exists, is published, and is currently available
   const { data: car, error: carError } = await supabase
     .from("cars")
-    .select("id, name, daily_rate, status, is_published")
+    .select("id, name, daily_rate, with_driver_rate_per_km, status, is_published")
     .eq("id", input.carId)
     .maybeSingle();
 
@@ -136,7 +139,9 @@ export async function submitGuestBookingRequest(
   // 2. Check for overlapping bookings (honors site_settings.pending_blocks_dates policy)
   const { data: settingsRow } = await supabase
     .from("site_settings")
-    .select("pending_blocks_dates")
+    .select(
+      "pending_blocks_dates, with_driver_advance_type, with_driver_advance_value, with_driver_proof_upload_enabled"
+    )
     .eq("id", 1)
     .maybeSingle();
 
@@ -187,10 +192,93 @@ export async function submitGuestBookingRequest(
     return { error: "Return date must be after pickup date." };
   }
 
-  const dailyRateSnapshot = Number(car.daily_rate);
-  const baseAmount = Number((dailyRateSnapshot * totalDays).toFixed(2));
+  const isWithDriver = input.rentalType === "with_driver";
+
+  let pricingModel: "daily_rate" | "per_km" = "daily_rate";
+  let dailyRateSnapshot: number | null = Number(car.daily_rate);
+  let estimatedKm: number | null = null;
+  let perKmRateSnapshot: number | null = null;
+  let baseAmount = Number((Number(car.daily_rate) * totalDays).toFixed(2));
+  let advanceRequiredAmount = 0;
+  let estimatedRemainingBalance = baseAmount;
+
+  if (isWithDriver) {
+    if (
+      car.with_driver_rate_per_km === null ||
+      Number(car.with_driver_rate_per_km) <= 0
+    ) {
+      return {
+        error:
+          "With Driver per-KM rate is not configured for this vehicle yet. Please contact our desk.",
+      };
+    }
+    if (!input.estimatedKm || input.estimatedKm <= 0) {
+      return {
+        error: "Enter your estimated travel distance in kilometres.",
+        fieldErrors: {
+          estimatedKm: "Estimated KM is required for With Driver bookings.",
+        },
+      };
+    }
+
+    pricingModel = "per_km";
+    dailyRateSnapshot = null; // Never fall back to or fake self-drive daily rate
+    estimatedKm = Number(input.estimatedKm.toFixed(2));
+    perKmRateSnapshot = Number(car.with_driver_rate_per_km);
+    baseAmount = Number((estimatedKm * perKmRateSnapshot).toFixed(2));
+
+    const advanceCalc = computeWithDriverAdvance({
+      estimatedTotal: baseAmount,
+      advanceType:
+        settingsRow?.with_driver_advance_type === "fixed"
+          ? "fixed"
+          : "percentage",
+      advanceValue:
+        settingsRow?.with_driver_advance_value !== null &&
+        settingsRow?.with_driver_advance_value !== undefined
+          ? Number(settingsRow.with_driver_advance_value)
+          : null,
+    });
+    advanceRequiredAmount = advanceCalc.advanceRequired;
+    estimatedRemainingBalance = advanceCalc.remainingBalance;
+  }
+
   const discountAmount = 0;
   const totalAmount = baseAmount;
+
+  // Validate optional payment proof upload (ONLY for With Driver when enabled in settings)
+  const proofEntry = formData.get("advanceProofFile");
+  let proofFile: File | null = null;
+  let proofExt: string | null = null;
+  const proofEnabled = settingsRow?.with_driver_proof_upload_enabled ?? true;
+
+  if (isWithDriver && proofEnabled && proofEntry instanceof File && proofEntry.size > 0) {
+    if (
+      !ALLOWED_LICENSE_MIME_TYPES.includes(
+        proofEntry.type as (typeof ALLOWED_LICENSE_MIME_TYPES)[number]
+      )
+    ) {
+      return {
+        error: "Payment proof must be a JPEG, PNG, WebP image, or PDF file.",
+        fieldErrors: {
+          advanceProofFile: "Allowed formats: JPG, PNG, WebP, or PDF.",
+        },
+      };
+    }
+    if (proofEntry.size > MAX_LICENSE_FILE_BYTES) {
+      return {
+        error: "Payment proof file must be 5 MB or smaller.",
+        fieldErrors: {
+          advanceProofFile: "File size must be 5 MB or smaller.",
+        },
+      };
+    }
+    proofExt = getExtensionForLicenseMime(proofEntry.type);
+    if (!proofExt) {
+      return { error: "Unsupported payment proof file format." };
+    }
+    proofFile = proofEntry;
+  }
 
   // 4. Find existing customer by normalized phone or create new guest record.
   //    Never overwrite existing non-empty PII from an unauthenticated form.
@@ -278,7 +366,28 @@ export async function submitGuestBookingRequest(
     }
   }
 
-  // 6. Insert pending booking request (cash payment status stays 'unpaid')
+  // 5b. Upload optional payment proof to PRIVATE 'customer-documents' bucket
+  let uploadedProofPath: string | null = null;
+  if (proofFile && proofExt) {
+    const storagePath = `payment-proofs/${customerId}/${randomUUID()}.${proofExt}`;
+    const buffer = Buffer.from(await proofFile.arrayBuffer());
+
+    const { error: proofUploadErr } = await supabase.storage
+      .from("customer-documents")
+      .upload(storagePath, buffer, {
+        contentType: proofFile.type,
+        upsert: false,
+      });
+
+    if (proofUploadErr) {
+      return {
+        error: "Could not upload payment proof screenshot. Please try again.",
+      };
+    }
+    uploadedProofPath = storagePath;
+  }
+
+  // 6. Insert pending booking request (payment_status ALWAYS stays 'unpaid' until admin verifies!)
   const rentalTypeLabel =
     input.rentalType === "with_driver"
       ? "With Driver"
@@ -286,6 +395,13 @@ export async function submitGuestBookingRequest(
   const combinedCustomerNotes = input.customerNotes
     ? `Rental Type: ${rentalTypeLabel} | ${input.customerNotes}`
     : `Rental Type: ${rentalTypeLabel}`;
+
+  const advanceVerificationStatus:
+    | "not_submitted"
+    | "pending_verification" =
+    isWithDriver && (input.advanceUtrNumber || uploadedProofPath)
+      ? "pending_verification"
+      : "not_submitted";
 
   const bookingRef = generateBookingRef();
   const { data: insertedBooking, error: bookingError } = await supabase
@@ -304,6 +420,14 @@ export async function submitGuestBookingRequest(
       booking_status: "pending",
       payment_status: "unpaid",
       rental_type: input.rentalType,
+      pricing_model: pricingModel,
+      estimated_km: estimatedKm,
+      per_km_rate_snapshot: perKmRateSnapshot,
+      advance_required_amount: advanceRequiredAmount,
+      estimated_remaining_balance: estimatedRemainingBalance,
+      advance_utr_number: isWithDriver ? (input.advanceUtrNumber ?? null) : null,
+      advance_proof_path: uploadedProofPath,
+      advance_verification_status: advanceVerificationStatus,
       pickup_location: input.pickupLocation ?? null,
       customer_notes: combinedCustomerNotes,
     })
@@ -311,11 +435,12 @@ export async function submitGuestBookingRequest(
     .single();
 
   if (bookingError || !insertedBooking) {
-    // Clean up newly uploaded license file if booking insert fails
-    if (uploadedLicensePath) {
-      await supabase.storage
-        .from("customer-documents")
-        .remove([uploadedLicensePath]);
+    // Clean up newly uploaded private files if booking insert fails
+    const cleanupPaths = [uploadedLicensePath, uploadedProofPath].filter(
+      (p): p is string => Boolean(p)
+    );
+    if (cleanupPaths.length > 0) {
+      await supabase.storage.from("customer-documents").remove(cleanupPaths);
     }
     if (bookingError?.code === "23P01") {
       return {

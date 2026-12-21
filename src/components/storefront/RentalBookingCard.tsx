@@ -23,6 +23,12 @@ import {
   formatINR,
   getTodayIST,
 } from "@/lib/utils/format";
+import { computeWithDriverAdvance } from "@/lib/utils/advance";
+import {
+  WithDriverPaymentSection,
+  type WithDriverPaymentConfig,
+} from "@/components/storefront/WithDriverPaymentFields";
+import { RentalTypeSelector } from "@/components/storefront/RentalTypeSelector";
 
 const initialState: GuestBookingActionState = {};
 
@@ -41,12 +47,14 @@ export function RentalBookingCard({
   car,
   bookedRanges,
   isLive,
+  withDriverConfig,
   initialPickup,
   initialReturn,
 }: {
   car: Car;
   bookedRanges: BookedDateRange[];
   isLive: boolean;
+  withDriverConfig: WithDriverPaymentConfig;
   initialPickup?: string;
   initialReturn?: string;
 }) {
@@ -69,8 +77,28 @@ export function RentalBookingCard({
     "without_driver" | "with_driver" | null
   >(null);
   const [rentalTypeError, setRentalTypeError] = useState("");
+  const [estimatedKmInput, setEstimatedKmInput] = useState("");
   const days = calculateRentalDays(pickup, returnDate);
-  const rentalSubtotal = days > 0 ? days * car.dailyRate : 0;
+  const isWithDriver = rentalType === "with_driver";
+  const parsedKm = Number(estimatedKmInput);
+  const estimatedKm =
+    isWithDriver && Number.isFinite(parsedKm) && parsedKm > 0
+      ? Number(parsedKm.toFixed(2))
+      : 0;
+  const withDriverRate = withDriverConfig.ratePerKm;
+  const withDriverConfigured = withDriverRate !== null && withDriverRate > 0;
+  const rentalSubtotal = isWithDriver
+    ? withDriverConfigured && estimatedKm > 0
+      ? Number((estimatedKm * withDriverRate).toFixed(2))
+      : 0
+    : days > 0
+      ? days * car.dailyRate
+      : 0;
+  const advanceCalc = computeWithDriverAdvance({
+    estimatedTotal: rentalSubtotal,
+    advanceType: withDriverConfig.advanceType,
+    advanceValue: withDriverConfig.advanceValue,
+  });
   const conflicts = hasHalfOpenOverlap(pickup, returnDate, bookedRanges);
   const isAvailableForBooking = car.status === "available";
   const fieldError = (key: string) => state.fieldErrors?.[key];
@@ -80,19 +108,32 @@ export function RentalBookingCard({
       <div className="flex items-end justify-between border-b border-[#262932] pb-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FF5A1F]">
-            Daily Rate
+            {isWithDriver ? "With Driver · Per KM" : "Daily Rate"}
           </p>
           <p className="tabular-nums text-3xl font-bold text-white">
-            {formatINR(car.dailyRate)}
-            <span className="text-sm font-medium text-neutral-400"> /day</span>
+            {isWithDriver ? (
+              withDriverConfigured ? (
+                <>
+                  {formatINR(withDriverRate)}
+                  <span className="text-sm font-medium text-neutral-400"> /KM</span>
+                </>
+              ) : (
+                <span className="text-lg text-amber-300">Rate not set</span>
+              )
+            ) : (
+              <>
+                {formatINR(car.dailyRate)}
+                <span className="text-sm font-medium text-neutral-400"> /day</span>
+              </>
+            )}
           </p>
         </div>
         <div className="text-right">
           <p className="text-[11px] font-medium text-neutral-400">
-            Refundable Deposit
+            {isWithDriver ? "Pricing Model" : "Refundable Deposit"}
           </p>
           <p className="tabular-nums text-sm font-semibold text-neutral-200">
-            {formatINR(car.securityDeposit)}
+            {isWithDriver ? "Per Kilometre" : formatINR(car.securityDeposit)}
           </p>
         </div>
       </div>
@@ -157,73 +198,6 @@ export function RentalBookingCard({
           </div>
         )}
 
-        <div className="rounded-xl border border-[#262932] bg-[#08090C] p-3.5">
-          <span className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.16em] text-[#A6A8B0]">
-            <span>Rental Type *</span>
-            <span className="text-[10px] font-semibold tracking-normal text-[#D4FF24]">
-              Required
-            </span>
-          </span>
-          <div
-            role="radiogroup"
-            aria-label="Rental Type"
-            aria-required="true"
-            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-          >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={rentalType === "with_driver"}
-              onClick={() => {
-                setRentalType("with_driver");
-                setRentalTypeError("");
-              }}
-              className={`flex min-h-[46px] items-center justify-between rounded-lg border px-3 text-left text-xs font-bold transition-colors ${
-                rentalType === "with_driver"
-                  ? "border-[#FF5A1F] bg-[#FF5A1F] text-white"
-                  : "border-[#262932] bg-[#15171D] text-[#A6A8B0] hover:border-[#FF5A1F]/70 hover:text-white"
-              }`}
-            >
-              <span>With Driver</span>
-              <span
-                className={`h-3 w-3 shrink-0 rounded-full border ${
-                  rentalType === "with_driver"
-                    ? "border-[#D4FF24] bg-[#D4FF24]"
-                    : "border-[#A6A8B0]/40"
-                }`}
-              />
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={rentalType === "without_driver"}
-              onClick={() => {
-                setRentalType("without_driver");
-                setRentalTypeError("");
-              }}
-              className={`flex min-h-[46px] items-center justify-between rounded-lg border px-3 text-left text-xs font-bold transition-colors ${
-                rentalType === "without_driver"
-                  ? "border-[#FF5A1F] bg-[#FF5A1F] text-white"
-                  : "border-[#262932] bg-[#15171D] text-[#A6A8B0] hover:border-[#FF5A1F]/70 hover:text-white"
-              }`}
-            >
-              <span>Without Driver (Self Drive)</span>
-              <span
-                className={`h-3 w-3 shrink-0 rounded-full border ${
-                  rentalType === "without_driver"
-                    ? "border-[#D4FF24] bg-[#D4FF24]"
-                    : "border-[#A6A8B0]/40"
-                }`}
-              />
-            </button>
-          </div>
-          {(rentalTypeError || fieldError("rentalType")) && (
-            <p className="mt-2 text-xs font-medium text-rose-400">
-              {rentalTypeError || fieldError("rentalType")}
-            </p>
-          )}
-        </div>
-
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
             <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-[#A6A8B0]">
@@ -272,22 +246,100 @@ export function RentalBookingCard({
           </p>
         )}
 
-        <div className="space-y-2 rounded-lg border border-[#262932] bg-[#08090C] p-3.5 text-sm">
-          <div className="flex items-center justify-between text-[#A6A8B0]">
-            <span>
-              {formatINR(car.dailyRate)} × {days} {days === 1 ? "day" : "days"}
-            </span>
-            <span className="tabular-nums font-medium text-white">
-              {formatINR(rentalSubtotal)}
-            </span>
+        {/* Prominent "CHOOSE YOUR RENTAL TYPE" Section — directly BELOW Pickup & Return Dates */}
+        <RentalTypeSelector
+          value={rentalType}
+          onChange={(next) => {
+            setRentalType(next);
+            setRentalTypeError("");
+          }}
+          dailyRate={car.dailyRate}
+          withDriverRatePerKm={withDriverRate}
+          error={rentalTypeError || fieldError("rentalType")}
+        />
+
+        {rentalType && (
+          <div className="space-y-2 rounded-lg border border-[#262932] bg-[#08090C] p-3.5 text-sm">
+            <div className="flex items-center justify-between text-[#A6A8B0]">
+              <span>
+                {isWithDriver
+                  ? `${estimatedKm} KM × ${withDriverConfigured ? formatINR(withDriverRate) : "—"} / KM`
+                  : `${formatINR(car.dailyRate)} × ${days} ${days === 1 ? "day" : "days"}`}
+              </span>
+              <span className="tabular-nums font-medium text-white">
+                {formatINR(rentalSubtotal)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-t border-[#262932] pt-2 font-extrabold text-white">
+              <span>{isWithDriver ? "Estimated Total" : "Est. Rental Total"}</span>
+              <span className="tabular-nums text-[#D4FF24]">
+                {formatINR(rentalSubtotal)}
+              </span>
+            </div>
+            {isWithDriver && estimatedKm > 0 && withDriverConfigured && (
+              <>
+                <div className="flex items-center justify-between text-xs text-[#A6A8B0]">
+                  <span>Advance Required</span>
+                  <span className="tabular-nums font-semibold text-white">
+                    {formatINR(advanceCalc.advanceRequired)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-[#A6A8B0]">
+                  <span>Est. Remaining Balance</span>
+                  <span className="tabular-nums font-semibold text-white">
+                    {formatINR(advanceCalc.remainingBalance)}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
-          <div className="flex items-center justify-between border-t border-[#262932] pt-2 font-extrabold text-white">
-            <span>Est. Rental Total</span>
-            <span className="tabular-nums text-[#D4FF24]">
-              {formatINR(rentalSubtotal)}
-            </span>
+        )}
+
+        {isWithDriver && (
+          <div className="space-y-3.5">
+            {!withDriverConfigured ? (
+              <div className="rounded-lg border border-amber-500/30 bg-amber-950/35 p-3 text-xs text-amber-200">
+                With Driver per-KM rate has not been configured for this car yet.
+                Please contact our desk or choose Without Driver (Self Drive).
+              </div>
+            ) : (
+              <>
+                <label className="block rounded-lg border border-[#262932] bg-[#08090C] p-3.5">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#A6A8B0]">
+                    Estimated Travel Distance (KM) *
+                  </span>
+                  <input
+                    type="number"
+                    name="estimatedKm"
+                    min={1}
+                    max={50000}
+                    step="1"
+                    required
+                    value={estimatedKmInput}
+                    onChange={(e) => setEstimatedKmInput(e.target.value)}
+                    placeholder="e.g. 250"
+                    className="mt-1.5 h-11 w-full rounded-lg border border-[#262932] bg-[#15171D] px-3 text-sm font-semibold text-white outline-none focus:border-[#FF5A1F]"
+                  />
+                  {fieldError("estimatedKm") && (
+                    <p className="mt-1 text-xs text-rose-400">
+                      {fieldError("estimatedKm")}
+                    </p>
+                  )}
+                </label>
+
+                <WithDriverPaymentSection
+                  config={withDriverConfig}
+                  estimatedKm={estimatedKm}
+                  estimatedTotal={rentalSubtotal}
+                  advanceRequired={advanceCalc.advanceRequired}
+                  remainingBalance={advanceCalc.remainingBalance}
+                  utrError={fieldError("advanceUtrNumber")}
+                  proofError={fieldError("advanceProofFile")}
+                />
+              </>
+            )}
           </div>
-        </div>
+        )}
 
         {isAvailableForBooking && (
           <div className="space-y-3 border-t border-[#262932] pt-4">
@@ -409,8 +461,19 @@ export function RentalBookingCard({
         <div className="flex items-start gap-2.5 rounded-lg border border-[#262932] bg-[#08090C] p-3 text-xs text-[#A6A8B0]">
           <Banknote className="mt-0.5 h-4 w-4 shrink-0 text-[#D4FF24]" />
           <p>
-            <strong className="text-white">Cash payment only.</strong> No online charge is taken. Our
-            team verifies availability and confirms your booking manually.
+            {isWithDriver ? (
+              <>
+                <strong className="text-white">Manual verification required.</strong>{" "}
+                Submitting a UTR or screenshot does not mark payment as paid. Our
+                admin verifies the advance transfer before confirming.
+              </>
+            ) : (
+              <>
+                <strong className="text-white">Cash payment only.</strong> No
+                online charge is taken. Our team verifies availability and
+                confirms your booking manually.
+              </>
+            )}
           </p>
         </div>
 
@@ -421,7 +484,8 @@ export function RentalBookingCard({
             !isAvailableForBooking ||
             conflicts ||
             isPending ||
-            !rentalType
+            !rentalType ||
+            (isWithDriver && (!withDriverConfigured || estimatedKm <= 0))
           }
           className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#FF5A1F] px-5 text-sm font-bold text-white transition-colors hover:bg-[#FF6E3A] disabled:cursor-not-allowed disabled:bg-[#262932] disabled:text-[#A6A8B0]"
         >
@@ -438,6 +502,10 @@ export function RentalBookingCard({
             "Selected Dates Unavailable"
           ) : !rentalType ? (
             "Select Rental Type to Submit"
+          ) : isWithDriver && !withDriverConfigured ? (
+            "Per-KM Rate Not Configured"
+          ) : isWithDriver && estimatedKm <= 0 ? (
+            "Enter Estimated KM to Submit"
           ) : (
             <>
               <Send className="h-4 w-4" />

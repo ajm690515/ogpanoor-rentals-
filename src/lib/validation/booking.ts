@@ -41,6 +41,27 @@ export const guestBookingSchema = z
         message: "Please select With Driver or Without Driver (Self Drive).",
       }),
     }),
+    estimatedKm: z
+      .string()
+      .trim()
+      .optional()
+      .transform((val) => {
+        if (!val || val.length === 0) return undefined;
+        const n = Number(val);
+        return Number.isFinite(n) ? Number(n.toFixed(2)) : Number.NaN;
+      })
+      .refine(
+        (val) =>
+          val === undefined ||
+          (!Number.isNaN(val) && val > 0 && val <= 50000),
+        "Enter a valid estimated travel distance in KM (1 – 50,000)."
+      ),
+    advanceUtrNumber: z
+      .string()
+      .trim()
+      .max(64, "UTR / reference number is too long.")
+      .optional()
+      .transform((val) => (val && val.length > 0 ? val.toUpperCase() : undefined)),
     fullName: z
       .string()
       .trim()
@@ -99,6 +120,14 @@ export const guestBookingSchema = z
         code: z.ZodIssueCode.custom,
         path: ["returnDate"],
         message: "Return date must be after the pickup date.",
+      });
+    }
+
+    if (data.rentalType === "with_driver" && !data.estimatedKm) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["estimatedKm"],
+        message: "Enter your estimated travel distance in kilometres.",
       });
     }
 
