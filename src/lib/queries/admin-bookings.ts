@@ -34,6 +34,7 @@ export interface AdminBookingDetail extends AdminBookingListItem {
   dailyRateSnapshot: number;
   baseAmount: number;
   discountAmount: number;
+  rentalType: "with_driver" | "without_driver";
   pickupLocation: string | null;
   customerEmail: string | null;
   customerLicenseNumber: string | null;
@@ -177,6 +178,7 @@ export async function getAdminBookingById(
       total_amount,
       booking_status,
       payment_status,
+      rental_type,
       pickup_location,
       customer_notes,
       admin_notes,
@@ -237,6 +239,8 @@ export async function getAdminBookingById(
     totalAmount: Number(row.total_amount),
     bookingStatus: row.booking_status,
     paymentStatus: row.payment_status,
+    rentalType:
+      row.rental_type === "with_driver" ? "with_driver" : "without_driver",
     pickupLocation: row.pickup_location,
     customerNotes: row.customer_notes,
     adminNotes: row.admin_notes,

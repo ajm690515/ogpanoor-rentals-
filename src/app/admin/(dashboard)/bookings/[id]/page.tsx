@@ -159,6 +159,14 @@ export default async function AdminBookingDetailPage({
                   {booking.pickupLocation || "Panoor Office"}
                 </dd>
               </div>
+              <div className="rounded-xl bg-slate-50 p-3.5 sm:col-span-2">
+                <dt className="text-xs text-slate-500">Rental Type</dt>
+                <dd className="mt-0.5 inline-flex items-center rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
+                  {booking.rentalType === "with_driver"
+                    ? "With Driver"
+                    : "Without Driver (Self Drive)"}
+                </dd>
+              </div>
             </dl>
 
             <div className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm">

@@ -65,9 +65,10 @@ export function RentalBookingCard({
       : addDays(initialPickup && initialPickup >= today ? initialPickup : addDays(today, 1), 2)
   );
 
-  const [rentalType, setRentalType] = useState<"without_driver" | "with_driver">(
-    "without_driver"
-  );
+  const [rentalType, setRentalType] = useState<
+    "without_driver" | "with_driver" | null
+  >(null);
+  const [rentalTypeError, setRentalTypeError] = useState("");
   const days = calculateRentalDays(pickup, returnDate);
   const rentalSubtotal = days > 0 ? days * car.dailyRate : 0;
   const conflicts = hasHalfOpenOverlap(pickup, returnDate, bookedRanges);
@@ -121,9 +122,20 @@ export function RentalBookingCard({
         </div>
       )}
 
-      <form action={formAction} className="mt-5 space-y-4">
+      <form
+        action={formAction}
+        onSubmit={(e) => {
+          if (!rentalType) {
+            e.preventDefault();
+            setRentalTypeError(
+              "Please select With Driver or Without Driver (Self Drive) before submitting."
+            );
+          }
+        }}
+        className="mt-5 space-y-4"
+      >
         <input type="hidden" name="carId" value={car.id} />
-        <input type="hidden" name="rentalType" value={rentalType} />
+        <input type="hidden" name="rentalType" value={rentalType ?? ""} />
 
         {/* Honeypot anti-spam field */}
         <input
@@ -145,34 +157,71 @@ export function RentalBookingCard({
           </div>
         )}
 
-        <div>
-          <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.16em] text-[#A6A8B0]">
-            Rental Type
+        <div className="rounded-xl border border-white/10 bg-[#030407] p-3.5">
+          <span className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.16em] text-neutral-300">
+            <span>Rental Type *</span>
+            <span className="text-[10px] font-semibold tracking-normal text-[#D4FF24]">
+              Required
+            </span>
           </span>
-          <div className="grid grid-cols-2 gap-2">
+          <div
+            role="radiogroup"
+            aria-label="Rental Type"
+            aria-required="true"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          >
             <button
               type="button"
-              onClick={() => setRentalType("without_driver")}
-              className={`min-h-[42px] rounded-lg border px-3 text-xs font-bold transition-colors ${
-                rentalType === "without_driver"
-                  ? "border-[#FF5A1F] bg-[#FF5A1F] text-white"
-                  : "border-[#262932] bg-[#08090C] text-[#A6A8B0] hover:border-[#FF5A1F]/60 hover:text-white"
+              role="radio"
+              aria-checked={rentalType === "with_driver"}
+              onClick={() => {
+                setRentalType("with_driver");
+                setRentalTypeError("");
+              }}
+              className={`flex min-h-[46px] items-center justify-between rounded-lg border px-3 text-left text-xs font-bold transition-colors ${
+                rentalType === "with_driver"
+                  ? "border-[#1558C9] bg-[#1558C9] text-white"
+                  : "border-white/15 bg-[#0A0D14] text-neutral-300 hover:border-[#1558C9] hover:text-white"
               }`}
             >
-              Without Driver
+              <span>With Driver</span>
+              <span
+                className={`h-3 w-3 shrink-0 rounded-full border ${
+                  rentalType === "with_driver"
+                    ? "border-[#D4FF24] bg-[#D4FF24]"
+                    : "border-white/30"
+                }`}
+              />
             </button>
             <button
               type="button"
-              onClick={() => setRentalType("with_driver")}
-              className={`min-h-[42px] rounded-lg border px-3 text-xs font-bold transition-colors ${
-                rentalType === "with_driver"
-                  ? "border-[#FF5A1F] bg-[#FF5A1F] text-white"
-                  : "border-[#262932] bg-[#08090C] text-[#A6A8B0] hover:border-[#FF5A1F]/60 hover:text-white"
+              role="radio"
+              aria-checked={rentalType === "without_driver"}
+              onClick={() => {
+                setRentalType("without_driver");
+                setRentalTypeError("");
+              }}
+              className={`flex min-h-[46px] items-center justify-between rounded-lg border px-3 text-left text-xs font-bold transition-colors ${
+                rentalType === "without_driver"
+                  ? "border-[#1558C9] bg-[#1558C9] text-white"
+                  : "border-white/15 bg-[#0A0D14] text-neutral-300 hover:border-[#1558C9] hover:text-white"
               }`}
             >
-              With Driver
+              <span>Without Driver (Self Drive)</span>
+              <span
+                className={`h-3 w-3 shrink-0 rounded-full border ${
+                  rentalType === "without_driver"
+                    ? "border-[#D4FF24] bg-[#D4FF24]"
+                    : "border-white/30"
+                }`}
+              />
             </button>
           </div>
+          {(rentalTypeError || fieldError("rentalType")) && (
+            <p className="mt-2 text-xs font-medium text-rose-400">
+              {rentalTypeError || fieldError("rentalType")}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -367,8 +416,14 @@ export function RentalBookingCard({
 
         <button
           type="submit"
-          disabled={!isLive || !isAvailableForBooking || conflicts || isPending}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#FF5A1F] px-5 text-sm font-bold text-white transition-colors hover:bg-[#FF6E3A] disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500"
+          disabled={
+            !isLive ||
+            !isAvailableForBooking ||
+            conflicts ||
+            isPending ||
+            !rentalType
+          }
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#1558C9] px-5 text-sm font-bold text-white transition-colors hover:bg-[#1C66E0] disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-400"
         >
           {isPending ? (
             <>
@@ -381,6 +436,8 @@ export function RentalBookingCard({
             "Connect Supabase to Book"
           ) : conflicts ? (
             "Selected Dates Unavailable"
+          ) : !rentalType ? (
+            "Select Rental Type to Submit"
           ) : (
             <>
               <Send className="h-4 w-4" />

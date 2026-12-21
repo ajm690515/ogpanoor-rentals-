@@ -36,9 +36,11 @@ export const guestBookingSchema = z
       .string()
       .trim()
       .regex(isoDateRegex, "Select a valid return date."),
-    rentalType: z
-      .enum(["without_driver", "with_driver"])
-      .default("without_driver"),
+    rentalType: z.enum(["with_driver", "without_driver"], {
+      errorMap: () => ({
+        message: "Please select With Driver or Without Driver (Self Drive).",
+      }),
+    }),
     fullName: z
       .string()
       .trim()

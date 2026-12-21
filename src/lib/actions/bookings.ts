@@ -58,7 +58,7 @@ export async function submitGuestBookingRequest(
     carId: formData.get("carId"),
     pickupDate: formData.get("pickupDate"),
     returnDate: formData.get("returnDate"),
-    rentalType: formData.get("rentalType") ?? "without_driver",
+    rentalType: formData.get("rentalType") ?? "",
     fullName: formData.get("fullName"),
     phone: formData.get("phone"),
     email: formData.get("email") ?? "",
@@ -265,7 +265,9 @@ export async function submitGuestBookingRequest(
 
   // 6. Insert pending booking request (cash payment status stays 'unpaid')
   const rentalTypeLabel =
-    input.rentalType === "with_driver" ? "With Driver" : "Without Driver";
+    input.rentalType === "with_driver"
+      ? "With Driver"
+      : "Without Driver (Self Drive)";
   const combinedCustomerNotes = input.customerNotes
     ? `Rental Type: ${rentalTypeLabel} | ${input.customerNotes}`
     : `Rental Type: ${rentalTypeLabel}`;

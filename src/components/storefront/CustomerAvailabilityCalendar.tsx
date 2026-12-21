@@ -79,7 +79,8 @@ export function CustomerAvailabilityCalendar({
     initialState
   );
 
-  const [rentalType, setRentalType] = useState<RentalType>("without_driver");
+  const [rentalType, setRentalType] = useState<RentalType | null>(null);
+  const [rentalTypeError, setRentalTypeError] = useState("");
 
   const [monthCursor, setMonthCursor] = useState(() => {
     const seed =
@@ -232,41 +233,77 @@ export function CustomerAvailabilityCalendar({
         </div>
       </div>
 
-      {/* Rental Type Selection: With Driver / Without Driver */}
-      <div className="mt-4">
-        <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#A6A8B0]">
-          <UserCheck className="h-3.5 w-3.5 text-[#FF5A1F]" />
-          Rental Type
+      {/* Mandatory Rental Type Selection: With Driver / Without Driver (Self Drive) */}
+      <div className="mt-4 rounded-xl border border-white/10 bg-[#030407] p-3.5">
+        <p className="mb-2.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.16em] text-neutral-300">
+          <span className="inline-flex items-center gap-1.5">
+            <UserCheck className="h-3.5 w-3.5 text-[#D4FF24]" />
+            Rental Type *
+          </span>
+          <span className="text-[10px] font-semibold tracking-normal text-[#D4FF24]">
+            Required
+          </span>
         </p>
-        <div className="grid grid-cols-2 gap-2">
+        <div
+          role="radiogroup"
+          aria-label="Rental Type"
+          aria-required="true"
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+        >
           <button
             type="button"
-            onClick={() => setRentalType("without_driver")}
+            role="radio"
+            aria-checked={rentalType === "with_driver"}
+            onClick={() => {
+              setRentalType("with_driver");
+              setRentalTypeError("");
+            }}
             className={cn(
-              "min-h-[44px] rounded-lg border px-3 text-xs font-bold transition-colors",
-              rentalType === "without_driver"
-                ? "border-[#FF5A1F] bg-[#FF5A1F] text-white"
-                : "border-[#262932] bg-[#08090C] text-[#A6A8B0] hover:border-[#FF5A1F]/60 hover:text-white"
+              "flex min-h-[48px] items-center justify-between rounded-lg border px-3.5 text-left text-xs font-bold transition-colors",
+              rentalType === "with_driver"
+                ? "border-[#1558C9] bg-[#1558C9] text-white"
+                : "border-white/15 bg-[#0A0D14] text-neutral-300 hover:border-[#1558C9] hover:text-white"
             )}
           >
-            Without Driver
+            <span>With Driver</span>
+            <span
+              className={cn(
+                "h-3 w-3 shrink-0 rounded-full border",
+                rentalType === "with_driver"
+                  ? "border-[#D4FF24] bg-[#D4FF24]"
+                  : "border-white/30"
+              )}
+            />
           </button>
           <button
             type="button"
-            onClick={() => setRentalType("with_driver")}
+            role="radio"
+            aria-checked={rentalType === "without_driver"}
+            onClick={() => {
+              setRentalType("without_driver");
+              setRentalTypeError("");
+            }}
             className={cn(
-              "min-h-[44px] rounded-lg border px-3 text-xs font-bold transition-colors",
-              rentalType === "with_driver"
-                ? "border-[#FF5A1F] bg-[#FF5A1F] text-white"
-                : "border-[#262932] bg-[#08090C] text-[#A6A8B0] hover:border-[#FF5A1F]/60 hover:text-white"
+              "flex min-h-[48px] items-center justify-between rounded-lg border px-3.5 text-left text-xs font-bold transition-colors",
+              rentalType === "without_driver"
+                ? "border-[#1558C9] bg-[#1558C9] text-white"
+                : "border-white/15 bg-[#0A0D14] text-neutral-300 hover:border-[#1558C9] hover:text-white"
             )}
           >
-            With Driver
+            <span>Without Driver (Self Drive)</span>
+            <span
+              className={cn(
+                "h-3 w-3 shrink-0 rounded-full border",
+                rentalType === "without_driver"
+                  ? "border-[#D4FF24] bg-[#D4FF24]"
+                  : "border-white/30"
+              )}
+            />
           </button>
         </div>
-        {rentalType === "with_driver" && (
-          <p className="mt-1.5 text-[11px] text-[#A6A8B0]">
-            Driver charges confirmed manually by our desk upon review.
+        {(rentalTypeError || fieldError("rentalType")) && (
+          <p className="mt-2 text-xs font-medium text-rose-400">
+            {rentalTypeError || fieldError("rentalType")}
           </p>
         )}
       </div>
@@ -451,8 +488,17 @@ export function CustomerAvailabilityCalendar({
         </div>
         <div className="flex justify-between text-[#A6A8B0]">
           <span>Rental Type</span>
-          <span className="font-semibold text-white">
-            {rentalType === "with_driver" ? "With Driver" : "Without Driver"}
+          <span
+            className={cn(
+              "font-semibold",
+              rentalType ? "text-[#D4FF24]" : "text-neutral-400"
+            )}
+          >
+            {rentalType === "with_driver"
+              ? "With Driver"
+              : rentalType === "without_driver"
+                ? "Without Driver (Self Drive)"
+                : "Select option above"}
           </span>
         </div>
         {days > 0 && (
@@ -471,10 +517,18 @@ export function CustomerAvailabilityCalendar({
       {!isMaintenance && pickup && returnDate && days > 0 ? (
         <form
           action={formAction}
+          onSubmit={(e) => {
+            if (!rentalType) {
+              e.preventDefault();
+              setRentalTypeError(
+                "Please select With Driver or Without Driver (Self Drive) before submitting."
+              );
+            }
+          }}
           className="mt-5 space-y-3.5 border-t border-[#262932] pt-5"
         >
           <input type="hidden" name="carId" value={car.id} />
-          <input type="hidden" name="rentalType" value={rentalType} />
+          <input type="hidden" name="rentalType" value={rentalType ?? ""} />
           <input
             type="text"
             name="website"
@@ -574,14 +628,16 @@ export function CustomerAvailabilityCalendar({
 
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#FF5A1F] px-5 text-sm font-bold text-white transition-colors hover:bg-[#FF6E3A] disabled:opacity-60"
+            disabled={isSubmitting || !rentalType}
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#1558C9] px-5 text-sm font-bold text-white transition-colors hover:bg-[#1C66E0] disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-400"
           >
             {isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Sending Request…
               </>
+            ) : !rentalType ? (
+              "Select Rental Type to Submit"
             ) : (
               <>
                 <Send className="h-4 w-4" />
