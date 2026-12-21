@@ -374,15 +374,29 @@
   border-left: 1px solid rgba(212, 255, 36, 0.45);
 }
 
-/* ---------- 3-Second Crisp White Handover & Spinning Tyre Intro ---------- */
-.og-luminous-white {
-  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.35))
-    drop-shadow(0 0 24px rgba(255, 255, 255, 0.14));
+/* ---------- 3-Second Smart Key RF Car Unlock Intro ---------- */
+.og-showroom-floor {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.035) 0%,
+    rgba(8, 9, 12, 0.92) 38%,
+    #08090c 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.og-starburst-glow {
-  filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.95))
-    drop-shadow(0 0 32px rgba(255, 255, 255, 0.65));
+.og-drl-glow {
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.95))
+    drop-shadow(0 0 22px rgba(226, 232, 240, 0.7));
+}
+
+.og-hazard-glow {
+  filter: drop-shadow(0 0 12px rgba(255, 90, 31, 0.95))
+    drop-shadow(0 0 26px rgba(255, 90, 31, 0.75));
+}
+
+.og-fob-shadow {
+  filter: drop-shadow(0 22px 32px rgba(0, 0, 0, 0.85));
 }
 
 @media print {
